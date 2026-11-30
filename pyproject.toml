@@ -1,0 +1,34 @@
+[project]
+name = "story-ai-system"
+version = "0.1.0"
+description = "Story retrieval chatbot and genre classifier (training, eval, ingestion)"
+requires-python = ">=3.11"
+dependencies = [
+  "datasets>=3.0",
+  "transformers>=4.46",
+  "peft>=0.13",
+  "trl>=0.12",
+  "bitsandbytes>=0.44; sys_platform == 'linux'",
+  "mlflow>=2.17",
+  "scikit-learn>=1.5",
+  "pandas>=2.2",
+  "pyarrow>=17.0",
+  "matplotlib>=3.9",
+  "onnxruntime>=1.20",
+  "optimum[onnxruntime]>=1.23",
+  "qdrant-client>=1.12",
+  "jupyterlab>=4.2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.7"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["task1_chatbot", "task2_classifier", "task3_cpu_deploy"]
