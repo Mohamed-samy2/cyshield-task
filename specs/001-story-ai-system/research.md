@@ -27,9 +27,9 @@ Decisions marked **(user)** were negotiated and chosen by the user; others are m
 ## D5. Retrieval
 - **Decision (user)**: Query router plus hybrid search plus metadata filters.
 - **Router**: Rules first (regex for story ID, quoted title, known genre names), then a fallback to semantic search. Optionally let the LLM disambiguate ambiguous cases.
-- **Index**: Qdrant collection with payload `{story_id, title, genre, chunk_idx}`. Chunks of about 256 tokens with overlap. Dense vector plus sparse vector, fused with RRF. A per-story summary point is optional for "what is story X about" questions.
+- **Index**: Qdrant collection with payload `{story_id, title, genre, chunk_idx}`. **(user)** Chunk on newlines; lines under 30 tokens are merged and title and genre are prefixed. Dense plus BM25 vectors, fused with RRF.
 - **Genre listing**: Payload filter plus pagination, not vector search.
-- **Sparse vectors**: Prefer Qdrant's built-in BM25 if the pinned server version supports it; otherwise a hashed-TF sparse encoder implemented identically in Python and Rust with a parity test. Needs a spike to verify.
+- **Sparse vectors**: Qdrant native BM25 (verified on 1.20.2, `task1_chatbot/docs/spike_sparse.md`).
 - **Whole-story context**: Stories are short, so for ID/title/summarize queries, pass the full story text instead of chunks.
 
 ## D6. Serving

@@ -1,0 +1,25 @@
+# Task 1 stack. Run from the repo root:
+#   docker compose -f task1_chatbot/docker-compose.yml up -d
+name: story-task1
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.20.2
+    restart: unless-stopped
+    ports:
+      # Bound to localhost only: this Qdrant has no authentication.
+      - "127.0.0.1:6333:6333" # REST API and dashboard
+      - "127.0.0.1:6334:6334" # gRPC (used by the Rust client)
+    volumes:
+      - ../data/qdrant:/qdrant/storage
+    healthcheck:
+      # The image ships without curl/wget, so probe the HTTP port with bash.
+      test:
+        - CMD
+        - bash
+        - -c
+        - "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s

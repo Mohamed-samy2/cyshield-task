@@ -41,13 +41,13 @@ Paths follow plan.md: `data/`, `notebooks/`, `task1_chatbot/`, `task2_classifier
 
 **CRITICAL**: Spike outcomes can change D5/D6 in research.md; record results there.
 
-- [ ] T006 Download `FareedKhan/1k_stories_100_genre` into `data/raw/` with a script `task1_chatbot/ingest/download_dataset.py`; record dataset revision hash in `data/raw/REVISION.txt`
+- [x] T006 Download `FareedKhan/1k_stories_100_genre` into `data/raw/` with a script `task1_chatbot/ingest/download_dataset.py`; record dataset revision hash in `data/raw/REVISION.txt`
 - [ ] T007 Build label map and validation in `task2_classifier/prep/build_labels.py` writing `data/processed/labels.json`; enforce `data-model.md` `Story.id` uniqueness, `Story.genre` membership in the 100 labels, and `Genre.label_id` range 0-99
 - [ ] T008 Create the stratified train/val/test split in `task2_classifier/prep/make_splits.py` writing `data/processed/splits.parquet` with a fixed seed; cite `data-model.md` `Split.split` (train/val/test) and log story counts per class
-- [ ] T009 [P] Notebook `notebooks/00_data_exploration.ipynb`: story lengths in tokens, genre balance, near-duplicate genres, title duplicates (informs chunk size and edge cases)
+- [x] T009 [P] Notebook `notebooks/00_data_exploration.ipynb`: story lengths in tokens, genre balance, near-duplicate genres, title duplicates (informs chunk size and edge cases)
 - [ ] T010 [P] Spike A: run vLLM with Qwen2.5-3B-Instruct 4-bit on the RTX 2060 (6GB) in `task1_chatbot/docs/spike_vllm.md`; record whether it loads, max context, and multi-LoRA/guided decoding support; fallback decision if Turing is unsupported (e.g. llama.cpp CUDA for dev)
 - [ ] T011 [P] Spike B: in `task3_cpu_deploy/docs/spike_llamacpp_lora.md` verify llama.cpp server applies a GGUF LoRA per request (scale 0 vs 1) on a toy adapter; document fallback of two processes sharing the mmap'd base
-- [ ] T012 [P] Spike C: in `task1_chatbot/docs/spike_sparse.md` verify whether the pinned Qdrant version supports BM25 sparse search natively; otherwise specify the hashed-TF encoder to implement in Python and Rust
+- [x] T012 [P] Spike C: in `task1_chatbot/docs/spike_sparse.md` verify whether the pinned Qdrant version supports BM25 sparse search natively; otherwise specify the hashed-TF encoder to implement in Python and Rust
 - [ ] T013 Update decisions D5/D6 in `specs/001-story-ai-system/research.md` with the spike results
 
 **Checkpoint**: Data ready, serving approach confirmed.
@@ -62,14 +62,14 @@ Paths follow plan.md: `data/`, `notebooks/`, `task1_chatbot/`, `task2_classifier
 
 ### Implementation for User Story 1
 
-- [ ] T014 [P] [US1] Export bge-base-en-v1.5 to ONNX (fp32) in `task1_chatbot/ingest/export_embedder.py` writing `models/bge-base/`
-- [ ] T015 [US1] Implement chunking in `task1_chatbot/ingest/chunk.py` (about 256 tokens with overlap, payload per `data-model.md` Chunk fields: story_id, title, genre, chunk_idx, text) plus one whole-story record for short stories
-- [ ] T016 [US1] Implement ingestion in `task1_chatbot/ingest/ingest.py`: dense embeddings (ONNX) + sparse vectors into a Qdrant collection with indexed payload fields `story_id`, `title`, `genre`; expect 1,000 distinct `story_id` values
+- [x] T014 [P] [US1] Export bge-base-en-v1.5 to ONNX (fp32) in `task1_chatbot/ingest/export_embedder.py` writing `models/bge-base/`
+- [x] T015 [US1] Implement chunking in `task1_chatbot/ingest/chunk.py` (about 256 tokens with overlap, payload per `data-model.md` Chunk fields: story_id, title, genre, chunk_idx, text) plus one whole-story record for short stories
+- [x] T016 [US1] Implement ingestion in `task1_chatbot/ingest/ingest.py`: dense embeddings (ONNX) + sparse vectors into a Qdrant collection with indexed payload fields `story_id`, `title`, `genre`; expect 1,000 distinct `story_id` values
 - [ ] T017 [P] [US1] Write `task1_chatbot/docker-compose.yml` with `qdrant` (volume `data/qdrant`) and `vllm` (base model, GPU, short max-model-len for 6GB) services, plus `api`
 - [ ] T018 [P] [US1] Rust: app config and error types in `services/api/src/config.rs` and `services/api/src/error.rs`
 - [ ] T019 [P] [US1] Rust: ONNX embedder with `ort` + `tokenizers` in `services/api/src/embed.rs`
-- [ ] T020 [P] [US1] Rust: sparse encoder (or native BM25 call, per T013) in `services/api/src/sparse.rs`
-- [ ] T021 [US1] Parity check: `services/api/tests/embed_parity.rs` compares Rust embeddings and sparse vectors to a Python-generated fixture in `data/processed/parity_fixture.json`
+- [ ] T020 [P] [US1] Rust: build native Qdrant BM25 query inputs (model `qdrant/bm25`, see `task1_chatbot/docs/spike_sparse.md`) in `services/api/src/sparse.rs`
+- [ ] T021 [US1] Parity check: `services/api/tests/embed_parity.rs` compares Rust embeddings to a Python-generated fixture in `data/processed/parity_fixture.json`
 - [ ] T022 [US1] Rust: Qdrant retrieval in `services/api/src/retrieve.rs` (ID filter, title filter, genre filter with pagination, hybrid dense+sparse with RRF)
 - [ ] T023 [US1] Rust: query router in `services/api/src/router.rs` (regex for story ID, quoted/known titles, known genre names using `Genre.name` from `data/processed/labels.json`; fallback to semantic) and unit tests for the example queries in the task PDF
 - [ ] T024 [US1] Rust: LLM client for the OpenAI-compatible server with streaming in `services/api/src/llm.rs`
