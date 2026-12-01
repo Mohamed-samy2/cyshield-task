@@ -1,21 +1,20 @@
-# LLM server: llama.cpp on the local GPU (RTX 2060, 6GB, WSL2)
+# LLM inference: vLLM on Colab
 
-Qwen2.5-3B-Instruct (4-bit GGUF) behind an OpenAI-compatible API on port 8000.
+`Qwen/Qwen2.5-3B-Instruct` served by vLLM with an OpenAI-compatible API on port 8000, inside [llm_inference.ipynb](../notebooks/llm_inference.ipynb).
 
-## Requirements
+**Status:** not yet run on Colab.
 
-Docker needs the NVIDIA Container Toolkit. Check that containers see the GPU:
+## Server settings
 
-```bash
-docker run --rm --gpus all ubuntu nvidia-smi
-```
+| Flag | Value | Reason |
+|---|---|---|
+| `--dtype` | `half` | A T4 does not support bfloat16 |
+| `--max-model-len` | 8192 | The chat's history and tool limits assume this context |
+| `--gpu-memory-utilization` | 0.85 | The query embedder runs on the CPU |
+| `--enable-auto-tool-choice --tool-call-parser hermes` | | Turns Qwen's tool calls into OpenAI `tool_calls` |
 
-Giving WSL more memory is recommended: set `memory=12GB` under `[wsl2]` in `%UserProfile%\.wslconfig`, then run `wsl --shutdown`.
+vLLM is installed in a separate environment (`/content/vllm-env`) so its packages do not clash with Colab's. Its version is not pinned. The server log is `/content/vllm.log`.
 
-## Start (from `task1_chatbot/`)
+## Using it for task 2
 
-```bash
-uv run python -m chatbot.ingest.fetch_gguf   # about 2.1 GB -> ../models/<model name> (do this first)
-docker compose up -d llm
-docker compose logs -f llm
-```
+The same server can host the classifier: run the cells of sections 1 and 2, then call the API. A LoRA adapter is added with `--enable-lora --lora-modules <name>=<path>` and selected by passing `<name>` as the model.

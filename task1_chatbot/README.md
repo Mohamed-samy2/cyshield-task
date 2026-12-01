@@ -1,38 +1,36 @@
 # Task 1: Story retrieval chatbot
 
-A self-contained Python project: ingestion into Qdrant, hybrid search, and a chat API (FastAPI + LangChain tools). It shares only `../data`, `../models` and the assessment PDF.
+Ingestion and LLM inference run as Google Colab notebooks. This folder also holds the retrieval evaluation and the documents.
 
-**Status:** tested with a fake model. Not yet tested with a real LLM.
+**Status:** the notebooks have not been run on Colab yet.
 
-All commands run from this folder.
+## Run on Colab
 
-```bash
-uv sync                                          # creates task1_chatbot/.venv
-docker compose up -d qdrant
+1. Copy the `eval/` folder to `MyDrive/story-ai/eval/` on Google Drive.
+2. Open [ingestion_pipeline.ipynb](notebooks/ingestion_pipeline.ipynb) with a GPU runtime and run all cells. It builds the collection, saves a snapshot to `MyDrive/story-ai/snapshots/` and writes `MyDrive/story-ai/eval/<model name>.csv`.
+3. Open [llm_inference.ipynb](notebooks/llm_inference.ipynb) with a GPU runtime and run all cells. It starts vLLM, restores the snapshot and chats over the stories.
 
-uv run python -m chatbot.ingest.download_dataset # -> ../data/raw
-uv run python -m chatbot.ingest.fetch_embedder   # EMBEDDER_REPO -> ../models/<model name>
-uv run python -m chatbot.ingest.ingest           # about 23 minutes on CPU; --recreate rebuilds
-uv run python -m chatbot.ingest.fetch_gguf       # GGUF_REPO -> ../models/<model name>
-
-docker compose up -d --build
-```
-
-Chat page: <http://localhost:8080>. To run the API on the host instead:
-
-```bash
-docker compose up -d qdrant llm
-uv run uvicorn chatbot.api.app:create_app --factory --port 8080
-```
+To change the embedding model, set `EMBEDDER_REPO` in both notebooks and run ingestion again.
 
 ## Layout
 
 | Path | Content |
 |---|---|
-| `src/chatbot/` | Settings, embeddings, search (`search.py`) |
-| `src/chatbot/ingest/` | Download, chunking, loading |
-| `src/chatbot/api/` | Tools, chat loop, sessions, web page |
-| `tests/` | `uv run pytest` and `uv run ruff check` |
-| `eval/` | `uv run python eval/retrieval_check.py` -> `eval/<model name>.csv` |
-| `notebooks/` | Data exploration (choose this folder's `.venv` as the kernel) |
-| `docs/` | [Pipeline](docs/pipeline.md), [API](docs/api.md), [LLM server](docs/llm_server.md) |
+| `eval/search.py` | Embedder and hybrid search, shared by the evaluation and both notebooks |
+| `eval/retrieval_check.py` | Retrieval scores -> `eval/<model name>.csv` |
+| `eval/qdrant_server.py` | Qdrant inside Colab, snapshots to Drive |
+| `eval/test_set.jsonl` | Questions with their expected stories |
+| `docker-compose.yml` | Local Qdrant |
+| `notebooks/` | The two pipelines and data exploration |
+| `docs/` | [Pipeline](docs/pipeline.md), [LLM inference](docs/llm_server.md), [chat behavior](docs/api.md) |
+
+## Local use
+
+```bash
+docker compose up -d --wait   # Qdrant on localhost:6333
+uv sync                       # data exploration notebook
+uv run ruff check
+uv run --group eval --env-file .env python eval/retrieval_check.py   # the collection must already be loaded
+```
+
+The earlier FastAPI and Docker version is in git history (commit `81f6289`).

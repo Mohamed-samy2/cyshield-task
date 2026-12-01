@@ -1,6 +1,6 @@
 # Task 1: Ingestion and Retrieval Pipeline
 
-**Status:** ingestion, retrieval and the Python chat API are implemented. Answers from the real LLM have not been tested yet.
+**Status:** ingestion runs in [ingestion_pipeline.ipynb](../notebooks/ingestion_pipeline.ipynb), not yet run on Colab.
 
 ## Overview
 
@@ -9,9 +9,9 @@ flowchart LR
     subgraph Ingestion["Ingestion (offline)"]
         A[Hugging Face CSV<br/>1,000 stories] --> B[Newline chunking<br/>+ short-line merge]
         B --> C[Prefix title and genre]
-        C --> D[Dense vector<br/>ONNX embedder]
+        C --> D[Dense vector<br/>sentence-transformers]
         C --> E[BM25 vector<br/>computed by Qdrant]
-        D --> F[(Qdrant<br/>stories: 18,262 points)]
+        D --> F[(Qdrant<br/>stories collection)]
         E --> F
     end
     subgraph Retrieval["Retrieval (per question)"]
@@ -27,31 +27,20 @@ flowchart LR
 
 ## Run it
 
-All commands run from `task1_chatbot/`. Requirements: `uv`, Docker with Compose, and internet access for the downloads.
+Copy `eval/` to `MyDrive/story-ai/eval/`, open the notebook on a Colab GPU runtime and run all cells. Qdrant (v1.20.2) runs inside the runtime; the collection is saved to `MyDrive/story-ai/snapshots/` for the inference notebook.
 
-```bash
-uv sync                                                          # Python environment in task1_chatbot/.venv
-docker compose up -d --wait  # Qdrant
-
-uv run python -m chatbot.ingest.download_dataset        # dataset -> data/raw/
-uv run python -m chatbot.ingest.fetch_embedder          # EMBEDDER_REPO -> models/<model name>/
-uv run python -m chatbot.ingest.ingest                  # about 23 minutes on 12 CPU threads
-```
-
-`ingest.py` stops if the collection already exists. Add `--recreate` to **delete it** and build it again.
+The notebook **deletes and rebuilds** the collection on every run.
 
 ## Ingestion
 
-| Step | Behavior | Code |
-|---|---|---|
-| Download | Saves the unmodified CSV and records the dataset revision in `../data/raw/REVISION.txt`. | `src/chatbot/ingest/download_dataset.py` |
-| Chunk | Splits on newlines and drops blank lines. Lines are joined until a chunk has at least 30 tokens; a short remainder joins the previous chunk. No overlap. | `src/chatbot/ingest/chunk.py` |
-| Context | The embedded text is `Title: ...`, `Genre: ...`, then the chunk. | `src/chatbot/ingest/chunk.py` |
-| Dense vector | The `EMBEDDER_REPO` model (ONNX, CPU), first-token pooling, normalized. Changing the model needs `ingest --recreate`. | `src/chatbot/embedder.py` |
-| Keyword vector | Native Qdrant BM25 (`qdrant/bm25`) with IDF. See [spike_sparse.md](spike_sparse.md). | `src/chatbot/ingest/ingest.py` |
-| Store and verify | Upserts in batches of 256, then checks the point count and that all 1,000 stories are present. | `src/chatbot/ingest/ingest.py` |
-
-Settings such as model names, paths and the Qdrant URL are in `src/chatbot/config.py`.
+| Step | Behavior |
+|---|---|
+| Download | The dataset CSV at a pinned revision. |
+| Chunk | Splits on newlines and drops blank lines. Lines are joined until a chunk has at least 30 tokens of the embedding model; a short remainder joins the previous chunk. No overlap. |
+| Context | The embedded text is `Title: ...`, `Genre: ...`, then the chunk. |
+| Dense vector | The `EMBEDDER_REPO` model through sentence-transformers, which applies the model's own pooling. Normalized. |
+| Keyword vector | Native Qdrant BM25 (`qdrant/bm25`) with IDF. See [spike_sparse.md](spike_sparse.md). |
+| Store and verify | Upserts in batches of 256, then checks the point count and that all 1,000 stories are present. |
 
 ## Stored data
 
@@ -72,19 +61,20 @@ A full story is rebuilt by joining its chunks in `chunk_idx` order with newlines
 
 ## Retrieval
 
-1. Embed the question, adding the bge query prefix (`QUERY_PREFIX` in `config.py`).
+1. Embed the question with the model's query prompt, if it declares one (`QUERY_PREFIX` overrides it).
 2. Fetch the top 100 chunks by dense similarity and the top 100 by BM25.
 3. Fuse both lists with Reciprocal Rank Fusion.
 4. Take the top 200 fused chunks and group them by `story_id` in code, so each story appears once. Qdrant's grouped query is not used: its hybrid rankings varied between identical runs.
 
-The API and the evaluation share this code (`src/chatbot/search.py`). See [api.md](api.md) for the chat API.
+The notebooks and the evaluation share this code (`eval/search.py`). See [api.md](api.md) for the chat behavior.
 
 ## Evaluate retrieval
 
-Needs Qdrant running and ingestion completed.
+The last notebook cell runs it. To run it locally, start Qdrant with Docker Compose; the collection must already be loaded:
 
 ```bash
-uv run python eval/retrieval_check.py
+docker compose up -d --wait
+uv run --group eval --env-file .env python eval/retrieval_check.py
 ```
 
 The script prints the scores and writes them to `eval/<model name>.csv`:
@@ -115,14 +105,7 @@ Exact title lookup (case-insensitive) found 1,000 of 1,000 stories.
 
 **Limits:** 15 paraphrased questions are too few to rank the three modes (one question changes a score by about 0.07). Some are generic enough that several stories could answer them, while only one counts as correct.
 
-## Tests
-
-```bash
-uv run pytest     # chunking and title normalization
-uv run ruff check
-```
-
 ## Next steps
 
 - Decide on a reranker (`bge-reranker-base`) and measure its effect on hit@5 and latency.
-- Run the API against the real model (see [llm_server.md](llm_server.md)) and evaluate the answers.
+- Run both notebooks on Colab and evaluate the chat answers (see [llm_server.md](llm_server.md)).

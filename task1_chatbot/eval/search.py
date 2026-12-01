@@ -1,11 +1,18 @@
-"""Reads stories from the Qdrant collection built by `chatbot.ingest`."""
+"""Embedding and retrieval over the Qdrant collection built by the ingestion notebook.
 
+Shared by `retrieval_check.py` and the Colab notebooks, so what is evaluated is what answers.
+"""
+
+import os
 from dataclasses import dataclass
 
 from qdrant_client import QdrantClient, models
 
-from chatbot.config import BM25_MODEL, COLLECTION, QDRANT_URL
-from chatbot.text import normalize
+EMBEDDER_REPO = os.getenv("EMBEDDER_REPO") or "IEITYuan/Yuan-embedding-2.0-en"
+QDRANT_URL = os.getenv("QDRANT_URL") or "http://localhost:6333"
+COLLECTION = os.getenv("QDRANT_COLLECTION") or "stories"
+BM25_MODEL = "qdrant/bm25"
+MAX_TOKENS = 512
 
 # Chunks each search method contributes before fusion, and fused chunks fetched
 # before grouping them by story.
@@ -15,6 +22,45 @@ MATCHES_PER_STORY = 3
 # More than the number of chunks in any story, and than the number of stories.
 SCROLL_LIMIT = 2_000
 MODES = ("dense", "bm25", "hybrid")
+
+
+def model_name(repo: str) -> str:
+    return repo.rstrip("/").split("/")[-1]
+
+
+def normalize(text: str) -> str:
+    """Case- and spacing-insensitive form, used for exact title and genre lookup."""
+    return " ".join(text.split()).casefold()
+
+
+class Embedder:
+    """A sentence-transformers model. Pooling, normalisation and the query prompt come
+    from the model's own configuration. QUERY_PREFIX covers models that need a prefix
+    but do not declare one (bge)."""
+
+    def __init__(self, repo: str = EMBEDDER_REPO, device: str | None = None) -> None:
+        from sentence_transformers import SentenceTransformer
+
+        self.model = SentenceTransformer(repo, device=device)
+        if self.model.device.type == "cuda":
+            self.model.half()
+        self.model.max_seq_length = MAX_TOKENS
+        self._prefix = os.getenv("QUERY_PREFIX", "")
+
+    def count_tokens(self, text: str) -> int:
+        """Content tokens, without special tokens."""
+        return len(self.model.tokenizer.encode(text, add_special_tokens=False))
+
+    def embed_passages(self, texts: list[str], batch_size: int = 32):
+        return self.model.encode(
+            texts, batch_size=batch_size, normalize_embeddings=True, show_progress_bar=False
+        )
+
+    def embed_query(self, query: str):
+        prompt = {"prompt_name": "query"} if self.model.prompts.get("query") else {}
+        if self._prefix:
+            prompt = {"prompt": self._prefix}
+        return self.model.encode([query], normalize_embeddings=True, **prompt)[0]
 
 
 @dataclass(frozen=True)
@@ -63,12 +109,6 @@ class Store:
         self._client = QdrantClient(url=url, cloud_inference=True, timeout=60)
         self._embedder = embedder
         self._collection = collection
-
-    def healthy(self) -> bool:
-        try:
-            return self._client.collection_exists(self._collection)
-        except Exception:  # any failure means "not usable"
-            return False
 
     def _scroll(self, **conditions) -> list[Chunk]:
         points, _ = self._client.scroll(

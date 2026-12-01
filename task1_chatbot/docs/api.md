@@ -1,15 +1,8 @@
-# Task 1: Chat API
+# Task 1: Chat behavior
 
-**Status:** unit tests pass, with a fake model. It has **not** been tested with a real LLM.
+The chat runs in [llm_inference.ipynb](../notebooks/llm_inference.ipynb). There is no HTTP chat API or web page; the only server is vLLM's OpenAI-compatible API.
 
-Run instructions are in the [project README](../README.md). Python: FastAPI, with the model and tools through LangChain (`langchain-openai` against llama.cpp).
-
-```bash
-curl -s localhost:8080/chat -H 'content-type: application/json' \
-  -d '{"query": "Summarize the story titled \"The Iron Cogwheel\""}'
-```
-
-Send the returned `session_id` with the next request to continue the conversation. Add `"stream": true` for server-sent events. The contract is in [api.openapi.yaml](../../specs/001-story-ai-system/contracts/api.openapi.yaml).
+**Status:** not yet run against the real model.
 
 ## How a turn works
 
@@ -26,8 +19,5 @@ Send the returned `session_id` with the next request to continue the conversatio
 
 ## Limits
 
-- Sessions are held in memory: lost on restart, expire after 30 idle minutes, at most 1,000. Run one API process.
+- A conversation lives in a `Chat` object and is lost when the runtime stops.
 - History is capped at about 6,000 characters and tool text at 16,000 per turn, for an 8,192-token context.
-- No authentication; ports are bound to localhost.
-
-Settings are listed in [.env.example](../.env.example). On the host they are read from `.env`; variables set in the shell take precedence.

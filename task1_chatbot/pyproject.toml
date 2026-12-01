@@ -1,33 +1,23 @@
 [project]
 name = "story-chatbot"
 version = "0.1.0"
-description = "Task 1: story retrieval chatbot (ingestion, retrieval, chat API)"
+description = "Task 1: retrieval evaluation and notebooks (the pipeline and the LLM run on Colab)"
 requires-python = ">=3.11"
-# Runtime of the chat API (this is what the Docker image installs). No torch or NVIDIA packages.
+# Data exploration notebook.
 dependencies = [
-  "fastapi>=0.115",
-  "uvicorn>=0.32",
-  "langchain-core>=1.0",
-  "langchain-openai>=1.0",
-  "httpx>=0.27",
   "huggingface-hub>=0.26",
-  "numpy>=1.26",
-  "onnxruntime>=1.20",
-  "qdrant-client>=1.12",
+  "matplotlib>=3.9",
+  "pandas>=2.2",
+  "pyarrow>=17.0",
+  "qdrant-client>=1.15",
+  "scikit-learn>=1.5",
   "tokenizers>=0.20",
-  "python-dotenv>=1.0",
 ]
 
 [dependency-groups]
-# Ingestion, evaluation and notebooks.
-data = [
-  "scikit-learn>=1.5",
-  "pandas>=2.2",
-  "pyarrow>=17.0",
-  "matplotlib>=3.9",
-]
+# Running eval/retrieval_check.py on this machine (installs torch). Colab does not need it.
+eval = ["sentence-transformers>=5.0"]
 dev = [
-  "pytest>=8.3",
   "ruff>=0.7",
   "jupyterlab>=4.2",
   "ipykernel>=6.29",
@@ -35,24 +25,14 @@ dev = [
 ]
 
 [tool.uv]
-default-groups = ["data", "dev"]
-
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[tool.hatch.build.targets.wheel]
-packages = ["src/chatbot"]
+default-groups = ["dev"]
+package = false
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-src = ["src", "tests"]
+src = ["eval"]
 extend-exclude = ["notebooks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-filterwarnings = ["ignore::DeprecationWarning:langsmith.*"]

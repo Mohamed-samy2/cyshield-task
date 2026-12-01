@@ -1,9 +1,10 @@
 """Story-level retrieval hit@k for dense, BM25 and hybrid (RRF) search.
 
-Uses the same search code as the chat API (`src/chatbot/search.py`) and writes the
-scores to eval/<model name>.csv.
+Uses the same search code as the notebooks (`search.py`) and writes the scores to
+eval/<model name>.csv. Needs a running Qdrant that holds the ingested collection.
 
-Usage (from task1_chatbot):  uv run python eval/retrieval_check.py
+Usage (from task1_chatbot):
+  uv run --group eval --env-file .env python eval/retrieval_check.py
 """
 
 import csv
@@ -13,10 +14,13 @@ import re
 from pathlib import Path
 
 import pandas as pd
+from huggingface_hub import hf_hub_download
 
-from chatbot.config import DATASET_FILE, EMBEDDER_REPO, RAW_DIR
-from chatbot.embedder import Embedder
-from chatbot.search import MODES, Store
+from search import EMBEDDER_REPO, MODES, Embedder, Store, model_name
+
+DATASET_REPO = "FareedKhan/1k_stories_100_genre"
+DATASET_REVISION = "c13f99d8b59118f63f9f67876e9e67b90578315f"
+DATASET_FILE = "1k_stories_100_genre.csv"
 
 KS = (1, 3, 5, 10)
 EVAL_DIR = Path(__file__).parent
@@ -76,7 +80,7 @@ def print_table(rows: list[dict]) -> None:
 
 
 def write_csv(rows: list[dict], model: str, folder: Path = EVAL_DIR) -> Path:
-    path = folder / f"{model.rstrip('/').split('/')[-1]}.csv"
+    path = folder / f"{model_name(model)}.csv"
     with path.open("w", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=["model", *rows[0]])
         writer.writeheader()
@@ -84,9 +88,15 @@ def write_csv(rows: list[dict], model: str, folder: Path = EVAL_DIR) -> Path:
     return path
 
 
-def main() -> None:
-    store = Store(Embedder())
-    df = pd.read_csv(RAW_DIR / DATASET_FILE)
+def load_dataset() -> pd.DataFrame:
+    path = hf_hub_download(
+        DATASET_REPO, DATASET_FILE, repo_type="dataset", revision=DATASET_REVISION
+    )
+    return pd.read_csv(path)
+
+
+def run(store: Store, df: pd.DataFrame, model: str = EMBEDDER_REPO) -> Path:
+    """Scores both question sets, checks title lookup and writes the CSV."""
     rows = evaluate(store, "test_set", test_set_queries())
     rows += evaluate(store, "copied_sentences", sentence_queries(df))
     print_table(rows)
@@ -96,7 +106,13 @@ def main() -> None:
         for row in df.itertuples()
     )
     print(f"\nExact title filter (case-insensitive): {found}/{len(df)} stories")
-    print(f"Scores written to {write_csv(rows, EMBEDDER_REPO)}")
+    path = write_csv(rows, model)
+    print(f"Scores written to {path}")
+    return path
+
+
+def main() -> None:
+    run(Store(Embedder()), load_dataset())
 
 
 if __name__ == "__main__":
