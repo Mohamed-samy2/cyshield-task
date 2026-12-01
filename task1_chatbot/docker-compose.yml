@@ -26,28 +26,22 @@ services:
 
   llm:
     # Download the model first: uv run python -m chatbot.ingest.fetch_gguf
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda-v1.1.0
+    image: ghcr.io/ggml-org/llama.cpp:server-v1.1.0  # CPU build; GPU: server-cuda-v1.1.0
     restart: unless-stopped
-    command:
-      - --model=/models/qwen2.5-3b-instruct-q4_k_m.gguf
-      - --alias=Qwen/Qwen2.5-3B-Instruct
-      - --host=0.0.0.0
-      - --port=8000
-      - --ctx-size=${LLM_MAX_MODEL_LEN:-8192}
-      - --parallel=1 # one slot, so a request can use the whole context
-      - --n-gpu-layers=99
-      - --jinja # needed for tool calls
+    command: >-
+      --model /models/qwen2.5-3b-instruct-q4_k_m.gguf
+      --alias Qwen/Qwen2.5-3B-Instruct
+      --host 0.0.0.0
+      --port 8000
+      --ctx-size ${LLM_MAX_MODEL_LEN:-8192}
+      --parallel 1
+      --threads ${LLM_THREADS:-6}
+      --jinja
+    # --parallel 1: one slot, so a request can use the whole context. --jinja: tool calls.
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
       - ../models/gguf:/models:ro
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
       interval: 10s
@@ -59,6 +53,10 @@ services:
     build: .
     image: story-api:latest
     restart: unless-stopped
+    # Your .env (if any) is passed in; the values below override it inside the container.
+    env_file:
+      - path: .env
+        required: false
     environment:
       QDRANT_URL: http://qdrant:6333
       LLM_BASE_URL: http://llm:8000/v1
@@ -67,7 +65,7 @@ services:
     ports:
       - "127.0.0.1:8080:8080" # chat page and API (no authentication)
     volumes:
-      - ../models/bge-base:/models/bge-base:ro
+      - ../models:/models:ro
     depends_on:
       qdrant:
         condition: service_healthy
