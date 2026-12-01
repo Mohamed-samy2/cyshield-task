@@ -1,7 +1,7 @@
 [project]
 name = "story-chatbot"
 version = "0.1.0"
-description = "Task 1: retrieval evaluation and notebooks (the pipeline and the LLM run on Colab)"
+description = "Task 1: retrieval evaluation and notebooks (the pipeline and the LLM run on Kaggle)"
 requires-python = ">=3.11"
 # Data exploration notebook.
 dependencies = [
@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-# Running eval/retrieval_check.py on this machine (installs torch). Colab does not need it.
+# Running eval/retrieval_check.py on this machine (installs torch). Kaggle does not need it.
 eval = ["sentence-transformers>=5.0"]
 dev = [
   "ruff>=0.7",

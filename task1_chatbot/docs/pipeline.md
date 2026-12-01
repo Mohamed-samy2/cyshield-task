@@ -1,6 +1,6 @@
 # Task 1: Ingestion and Retrieval Pipeline
 
-**Status:** ingestion runs in [ingestion_pipeline.ipynb](../notebooks/ingestion_pipeline.ipynb), not yet run on Colab.
+**Status:** ingestion runs in [ingestion_pipeline.ipynb](../notebooks/ingestion_pipeline.ipynb), not yet run on Kaggle.
 
 ## Overview
 
@@ -19,7 +19,7 @@ flowchart LR
         Q --> QS[BM25 top 100]
         QD --> R[Reciprocal Rank Fusion]
         QS --> R
-        R --> G[Group by story in code]
+        R --> G[Top K chunks]
     end
     F -.-> QD
     F -.-> QS
@@ -27,7 +27,7 @@ flowchart LR
 
 ## Run it
 
-Copy `eval/` to `MyDrive/story-ai/eval/`, open the notebook on a Colab GPU runtime and run all cells. Qdrant (v1.20.2) runs inside the runtime; the collection is saved to `MyDrive/story-ai/snapshots/` for the inference notebook.
+On Kaggle, choose a GPU T4 accelerator, turn Internet on and use **Save Version → Save & Run All**; the notebook needs no other file from this repository. Qdrant (v1.20.2) runs inside the session. The collection is saved to `/kaggle/working/snapshots/`; attach that output to the inference notebook.
 
 The notebook **deletes and rebuilds** the collection on every run.
 
@@ -64,22 +64,22 @@ A full story is rebuilt by joining its chunks in `chunk_idx` order with newlines
 1. Embed the question with the model's query prompt, if it declares one (`QUERY_PREFIX` overrides it).
 2. Fetch the top 100 chunks by dense similarity and the top 100 by BM25.
 3. Fuse both lists with Reciprocal Rank Fusion.
-4. Take the top 200 fused chunks and group them by `story_id` in code, so each story appears once. Qdrant's grouped query is not used: its hybrid rankings varied between identical runs.
+4. Return the top K chunks as they are. One story can fill several of the K places.
 
-The notebooks and the evaluation share this code (`eval/search.py`). See [api.md](api.md) for the chat behavior.
+The retrieval code is in both notebooks and in `eval/search.py`; keep the three copies in step. See [api.md](api.md) for the chat behavior.
 
 ## Evaluate retrieval
 
-The last notebook cell runs it. To run it locally, start Qdrant with Docker Compose; the collection must already be loaded:
+The last notebook cell runs it and writes `/kaggle/working/<model name>.csv`; the test set is scored if an attached input contains `test_set.jsonl`. To run it locally, start Qdrant with Docker Compose; the collection must already be loaded:
 
 ```bash
 docker compose up -d --wait
 uv run --group eval --env-file .env python eval/retrieval_check.py
 ```
 
-The script prints the scores and writes them to `eval/<model name>.csv`:
+The local script writes `eval/<model name>.csv`. Both report:
 
-- **hit@k:** share of questions with an expected story in the top k results.
+- **hit@k:** share of questions with a chunk of an expected story in the top k chunks.
 - **MRR@10:** average of 1/rank of the first expected story (0 if none is in the top 10).
 - Results for `dense`, `bm25` and `hybrid`, per question type and for each whole set (`all`). It also checks exact title lookup.
 
@@ -90,7 +90,7 @@ The script prints the scores and writes them to `eval/<model name>.csv`:
 
 This measures retrieval only, not the quality of chatbot answers.
 
-### Earlier results (2026-12-01, `bge-base-en-v1.5`, previous 15 paraphrased questions; dataset revision in `../data/raw/REVISION.txt`)
+### Earlier results, with chunks grouped by story (2026-12-01, `bge-base-en-v1.5`, previous 15 paraphrased questions; dataset revision in `../data/raw/REVISION.txt`)
 
 | Set | Mode | hit@1 | hit@3 | hit@5 | hit@10 | MRR@10 |
 |---|---|---|---|---|---|---|
@@ -108,4 +108,4 @@ Exact title lookup (case-insensitive) found 1,000 of 1,000 stories.
 ## Next steps
 
 - Decide on a reranker (`bge-reranker-base`) and measure its effect on hit@5 and latency.
-- Run both notebooks on Colab and evaluate the chat answers (see [llm_server.md](llm_server.md)).
+- Run both notebooks on Kaggle and evaluate the chat answers (see [llm_server.md](llm_server.md)).

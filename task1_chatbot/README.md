@@ -1,14 +1,15 @@
 # Task 1: Story retrieval chatbot
 
-Ingestion and LLM inference run as Google Colab notebooks. This folder also holds the retrieval evaluation and the documents.
+Ingestion and LLM inference run as Kaggle notebooks. This folder also holds the retrieval evaluation and the documents.
 
-**Status:** the notebooks have not been run on Colab yet.
+**Status:** the notebooks have not been run on Kaggle yet.
 
-## Run on Colab
+## Run on Kaggle
 
-1. Copy the `eval/` folder to `MyDrive/story-ai/eval/` on Google Drive.
-2. Open [ingestion_pipeline.ipynb](notebooks/ingestion_pipeline.ipynb) with a GPU runtime and run all cells. It builds the collection, saves a snapshot to `MyDrive/story-ai/snapshots/` and writes `MyDrive/story-ai/eval/<model name>.csv`.
-3. Open [llm_inference.ipynb](notebooks/llm_inference.ipynb) with a GPU runtime and run all cells. It starts vLLM, restores the snapshot and chats over the stories.
+Each notebook is self-contained and needs no Python file from this repository. For both, choose a **GPU T4** accelerator and turn **Internet** on.
+
+1. Import [ingestion_pipeline.ipynb](notebooks/ingestion_pipeline.ipynb). To score the test set, upload `eval/test_set.jsonl` as a Kaggle dataset and attach it. Use **Save Version → Save & Run All**. The output holds `snapshots/` and `<model name>.csv`.
+2. Import [llm_inference.ipynb](notebooks/llm_inference.ipynb), attach the first notebook's output with **Add Input**, and run all cells. It starts vLLM, restores the snapshot and chats over the stories.
 
 To change the embedding model, set `EMBEDDER_REPO` in both notebooks and run ingestion again.
 
@@ -16,9 +17,8 @@ To change the embedding model, set `EMBEDDER_REPO` in both notebooks and run ing
 
 | Path | Content |
 |---|---|
-| `eval/search.py` | Embedder and hybrid search, shared by the evaluation and both notebooks |
+| `eval/search.py` | Embedder and hybrid search for the local evaluation (the notebooks hold their own copy) |
 | `eval/retrieval_check.py` | Retrieval scores -> `eval/<model name>.csv` |
-| `eval/qdrant_server.py` | Qdrant inside Colab, snapshots to Drive |
 | `eval/test_set.jsonl` | Questions with their expected stories |
 | `docker-compose.yml` | Local Qdrant |
 | `notebooks/` | The two pipelines and data exploration |

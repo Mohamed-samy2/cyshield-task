@@ -15,7 +15,7 @@ The chat runs in [llm_inference.ipynb](../notebooks/llm_inference.ipynb). There 
 | `get_story` | Full story by ID |
 | `find_story_by_title` | Full story by exact title, ignoring case |
 | `list_stories_by_genre` | 10 stories per page |
-| `search_stories` | Top 5 stories: matched chunks and their neighbours |
+| `search_stories` | Top 5 chunks from hybrid search |
 
 ## Limits
 

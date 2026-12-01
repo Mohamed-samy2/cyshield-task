@@ -1,8 +1,8 @@
-# LLM inference: vLLM on Colab
+# LLM inference: vLLM on Kaggle
 
 `Qwen/Qwen2.5-3B-Instruct` served by vLLM with an OpenAI-compatible API on port 8000, inside [llm_inference.ipynb](../notebooks/llm_inference.ipynb).
 
-**Status:** not yet run on Colab.
+**Status:** not yet run on Kaggle. Use a GPU T4 accelerator with Internet on.
 
 ## Server settings
 
@@ -13,7 +13,7 @@
 | `--gpu-memory-utilization` | 0.85 | The query embedder runs on the CPU |
 | `--enable-auto-tool-choice --tool-call-parser hermes` | | Turns Qwen's tool calls into OpenAI `tool_calls` |
 
-vLLM is installed in a separate environment (`/content/vllm-env`) so its packages do not clash with Colab's. Its version is not pinned. The server log is `/content/vllm.log`.
+vLLM is installed in a separate environment (`/kaggle/tmp/vllm-env`) so its packages do not clash with Kaggle's. Its version is not pinned. The server log is `/kaggle/tmp/vllm.log`.
 
 ## Using it for task 2
 

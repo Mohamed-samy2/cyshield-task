@@ -1,6 +1,6 @@
 """Story-level retrieval hit@k for dense, BM25 and hybrid (RRF) search.
 
-Uses the same search code as the notebooks (`search.py`) and writes the scores to
+Uses `search.py`, a copy of the notebooks' search code, and writes the scores to
 eval/<model name>.csv. Needs a running Qdrant that holds the ingested collection.
 
 Usage (from task1_chatbot):
@@ -60,12 +60,12 @@ def _score(ranks: list[int | None]) -> dict:
 
 def evaluate(store: Store, name: str, queries: list[dict]) -> list[dict]:
     """One row per search mode and question type, plus "all" for the whole set.
-    A question's rank is that of the first of its stories found."""
+    A question's rank is that of the first chunk from one of its stories."""
     rows = []
     for mode in MODES:
         ranks: dict[str, list[int | None]] = {"all": []}
         for q in queries:
-            found = [g[0].story_id for g in store.rank(q["query"], max(KS), mode)]
+            found = [c.story_id for c in store.rank(q["query"], max(KS), mode)]
             rank = next((n for n, i in enumerate(found, 1) if i in q["story_ids"]), None)
             ranks["all"].append(rank)
             ranks.setdefault(q["type"], []).append(rank)
