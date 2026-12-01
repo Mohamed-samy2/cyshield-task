@@ -5,6 +5,8 @@ description: "Task list for Story Dataset AI System"
 
 # Tasks: Story Dataset AI System
 
+> **Superseded in part (2026-12-01, research.md D13):** the API is Python (FastAPI + LangChain), not Rust, and each task folder is its own project. Rust tasks and root-level paths below are out of date.
+
 **Input**: Design documents from `/specs/001-story-ai-system/`
 
 **Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/api.openapi.yaml, quickstart.md
@@ -66,15 +68,15 @@ Paths follow plan.md: `data/`, `notebooks/`, `task1_chatbot/`, `task2_classifier
 - [x] T015 [US1] Implement chunking in `task1_chatbot/ingest/chunk.py` (about 256 tokens with overlap, payload per `data-model.md` Chunk fields: story_id, title, genre, chunk_idx, text) plus one whole-story record for short stories
 - [x] T016 [US1] Implement ingestion in `task1_chatbot/ingest/ingest.py`: dense embeddings (ONNX) + sparse vectors into a Qdrant collection with indexed payload fields `story_id`, `title`, `genre`; expect 1,000 distinct `story_id` values
 - [ ] T017 [P] [US1] Write `task1_chatbot/docker-compose.yml` with `qdrant` (volume `data/qdrant`) and `vllm` (base model, GPU, short max-model-len for 6GB) services, plus `api`
-- [ ] T018 [P] [US1] Rust: app config and error types in `services/api/src/config.rs` and `services/api/src/error.rs`
-- [ ] T019 [P] [US1] Rust: ONNX embedder with `ort` + `tokenizers` in `services/api/src/embed.rs`
-- [ ] T020 [P] [US1] Rust: build native Qdrant BM25 query inputs (model `qdrant/bm25`, see `task1_chatbot/docs/spike_sparse.md`) in `services/api/src/sparse.rs`
-- [ ] T021 [US1] Parity check: `services/api/tests/embed_parity.rs` compares Rust embeddings to a Python-generated fixture in `data/processed/parity_fixture.json`
-- [ ] T022 [US1] Rust: Qdrant retrieval in `services/api/src/retrieve.rs` (ID filter, title filter, genre filter with pagination, hybrid dense+sparse with RRF)
-- [ ] T023 [US1] Rust: query router in `services/api/src/router.rs` (regex for story ID, quoted/known titles, known genre names using `Genre.name` from `data/processed/labels.json`; fallback to semantic) and unit tests for the example queries in the task PDF
-- [ ] T024 [US1] Rust: LLM client for the OpenAI-compatible server with streaming in `services/api/src/llm.rs`
-- [ ] T025 [US1] Rust: grounded prompt builder and refusal logic in `services/api/src/chat.rs` (answer only from evidence, include sources, set `grounded=false` when nothing relevant)
-- [ ] T026 [US1] Rust: `POST /chat` and `GET /health` handlers in `services/api/src/main.rs` matching `contracts/api.openapi.yaml`
+- [x] T018 [P] [US1] Rust: app config and error types in `services/api/src/config.rs` and `services/api/src/error.rs`
+- [x] T019 [P] [US1] Rust: ONNX embedder with `ort` + `tokenizers` in `services/api/src/embed.rs`
+- [x] T020 [P] [US1] Rust: build native Qdrant BM25 query inputs (model `qdrant/bm25`, see `task1_chatbot/docs/spike_sparse.md`) in `services/api/src/sparse.rs`
+- [x] T021 [US1] Parity check: `services/api/tests/embed_parity.rs` compares Rust embeddings to a Python-generated fixture in `data/processed/parity_fixture.json`
+- [x] T022 [US1] Rust: Qdrant retrieval in `services/api/src/retrieve.rs` (ID filter, title filter, genre filter with pagination, hybrid dense+sparse with RRF)
+- [x] T023 [US1] Rust: query router in `services/api/src/router.rs` (regex for story ID, quoted/known titles, known genre names using `Genre.name` from `data/processed/labels.json`; fallback to semantic) and unit tests for the example queries in the task PDF
+- [x] T024 [US1] Rust: LLM client for the OpenAI-compatible server with streaming in `services/api/src/llm.rs`
+- [x] T025 [US1] Rust: grounded prompt builder and refusal logic in `services/api/src/chat.rs` (answer only from evidence, include sources, set `grounded=false` when nothing relevant)
+- [x] T026 [US1] Rust: `POST /chat` and `GET /health` handlers in `services/api/src/main.rs` matching `contracts/api.openapi.yaml`
 - [ ] T027 [US1] Contract test `services/api/tests/chat_contract.rs` validating `/chat` request/response shapes and `route` enum against the OpenAPI file
 - [ ] T028 [US1] Write `services/api/Dockerfile` (multi-stage) and wire it into `task1_chatbot/docker-compose.yml`
 - [ ] T029 [US1] Author the manual QA set in `task1_chatbot/eval/qa_set.jsonl` (50+ items per `data-model.md` QAItem: id/title/genre/theme/detail/unanswerable) and review rubric `task1_chatbot/eval/RUBRIC.md`

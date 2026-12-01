@@ -14,17 +14,28 @@ paths:
               type: object
               required: [query]
               properties:
-                query: {type: string, minLength: 1}
-                top_k: {type: integer, default: 5, minimum: 1, maximum: 20}
+                query: {type: string, minLength: 1, maxLength: 2000}
+                session_id: {type: string, description: Omit to start a new conversation}
                 stream: {type: boolean, default: false}
       responses:
         '200':
-          description: Grounded answer (JSON, or text/event-stream when stream=true)
+          description: >-
+            Grounded answer. With stream=true, text/event-stream with events
+            "tool" {name, arguments}, "token" {text}, then "done" (a ChatResponse,
+            whose answer replaces any streamed text) or "error" {error}.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ChatResponse'}
         '400': {description: Invalid request}
         '503': {description: LLM or vector store unavailable}
+  /sessions/{id}:
+    delete:
+      summary: Forget a conversation
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '204': {description: Deleted}
+        '404': {description: Unknown or expired session}
   /classify:
     post:
       summary: Predict the genre of a story text
@@ -50,7 +61,8 @@ paths:
     get:
       summary: Liveness and dependency status
       responses:
-        '200': {description: OK}
+        '200': {description: 'status "ok" with llm and qdrant true'}
+        '503': {description: 'status "degraded"; llm or qdrant is false'}
 components:
   schemas:
     Source:
@@ -63,6 +75,7 @@ components:
     ChatResponse:
       type: object
       properties:
+        session_id: {type: string}
         answer: {type: string}
         sources:
           type: array

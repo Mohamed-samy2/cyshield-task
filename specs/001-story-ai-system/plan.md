@@ -2,6 +2,8 @@
 
 **Branch**: `001-story-ai-system` | **Date**: 2026-11-30 | **Spec**: [spec.md](spec.md)
 
+> **Superseded in part (2026-12-01, research.md D13):** the API is Python (FastAPI + LangChain), not Rust, and each task folder is its own project. Rust tasks and root-level paths below are out of date.
+
 **Input**: Feature specification from `/specs/001-story-ai-system/spec.md`
 
 ## Summary

@@ -1,6 +1,6 @@
 # Task 1: Ingestion and Retrieval Pipeline
 
-**Status:** ingestion and retrieval are implemented. The query router, LLM answering and the Rust API are not built yet.
+**Status:** ingestion, retrieval, the query router and the Python chat API are implemented. Answers from the real LLM have not been tested yet.
 
 ## Overview
 
@@ -19,7 +19,7 @@ flowchart LR
         Q --> QS[BM25 top 100]
         QD --> R[Reciprocal Rank Fusion]
         QS --> R
-        R --> G[Group by story]
+        R --> G[Group by story in code]
     end
     F -.-> QD
     F -.-> QS
@@ -27,15 +27,15 @@ flowchart LR
 
 ## Run it
 
-All commands run from the repository root. Requirements: `uv`, Docker with Compose, and internet access for the downloads.
+All commands run from `task1_chatbot/`. Requirements: `uv`, Docker with Compose, and internet access for the downloads.
 
 ```bash
-uv sync                                                          # Python environment in .venv
-docker compose -f task1_chatbot/docker-compose.yml up -d --wait  # Qdrant
+uv sync                                                          # Python environment in task1_chatbot/.venv
+docker compose up -d --wait  # Qdrant
 
-.venv/bin/python task1_chatbot/ingest/download_dataset.py        # dataset -> data/raw/
-.venv/bin/python task1_chatbot/ingest/fetch_embedder.py          # model (about 420 MB) -> models/bge-base/
-.venv/bin/python task1_chatbot/ingest/ingest.py                  # about 23 minutes on 12 CPU threads
+uv run python -m chatbot.ingest.download_dataset        # dataset -> data/raw/
+uv run python -m chatbot.ingest.fetch_embedder          # model (about 420 MB) -> models/bge-base/
+uv run python -m chatbot.ingest.ingest                  # about 23 minutes on 12 CPU threads
 ```
 
 `ingest.py` stops if the collection already exists. Add `--recreate` to **delete it** and build it again.
@@ -44,14 +44,14 @@ docker compose -f task1_chatbot/docker-compose.yml up -d --wait  # Qdrant
 
 | Step | Behavior | Code |
 |---|---|---|
-| Download | Saves the unmodified CSV and records the dataset revision in `data/raw/REVISION.txt`. | `ingest/download_dataset.py` |
-| Chunk | Splits on newlines and drops blank lines. Lines are joined until a chunk has at least 30 tokens; a short remainder joins the previous chunk. No overlap. | `ingest/chunk.py` |
-| Context | The embedded text is `Title: ...`, `Genre: ...`, then the chunk. | `ingest/chunk.py` |
-| Dense vector | `bge-base-en-v1.5` (ONNX, CPU), 768 dimensions, first-token pooling, normalized. | `ingest/embedder.py` |
-| Keyword vector | Native Qdrant BM25 (`qdrant/bm25`) with IDF. See [spike_sparse.md](spike_sparse.md). | `ingest/ingest.py` |
-| Store and verify | Upserts in batches of 256, then checks the point count and that all 1,000 stories are present. | `ingest/ingest.py` |
+| Download | Saves the unmodified CSV and records the dataset revision in `../data/raw/REVISION.txt`. | `src/chatbot/ingest/download_dataset.py` |
+| Chunk | Splits on newlines and drops blank lines. Lines are joined until a chunk has at least 30 tokens; a short remainder joins the previous chunk. No overlap. | `src/chatbot/ingest/chunk.py` |
+| Context | The embedded text is `Title: ...`, `Genre: ...`, then the chunk. | `src/chatbot/ingest/chunk.py` |
+| Dense vector | `bge-base-en-v1.5` (ONNX, CPU), 768 dimensions, first-token pooling, normalized. | `src/chatbot/embedder.py` |
+| Keyword vector | Native Qdrant BM25 (`qdrant/bm25`) with IDF. See [spike_sparse.md](spike_sparse.md). | `src/chatbot/ingest/ingest.py` |
+| Store and verify | Upserts in batches of 256, then checks the point count and that all 1,000 stories are present. | `src/chatbot/ingest/ingest.py` |
 
-Settings such as model names, paths and the Qdrant URL are in `ingest/config.py`.
+Settings such as model names, paths and the Qdrant URL are in `src/chatbot/config.py`.
 
 ## Stored data
 
@@ -75,16 +75,16 @@ A full story is rebuilt by joining its chunks in `chunk_idx` order with newlines
 1. Embed the question, adding the bge query prefix.
 2. Fetch the top 100 chunks by dense similarity and the top 100 by BM25.
 3. Fuse both lists with Reciprocal Rank Fusion.
-4. Group by `story_id`, so each story appears once.
+4. Take the top 200 fused chunks and group them by `story_id` in code, so each story appears once. Qdrant's grouped query is not used: its hybrid rankings varied between identical runs.
 
-Retrieval currently lives in `eval/retrieval_check.py`. It will be reimplemented in the Rust API.
+The API and the evaluation share this code (`src/chatbot/search.py`). See [api.md](api.md) for the chat API.
 
 ## Evaluate retrieval
 
 Needs Qdrant running and ingestion completed.
 
 ```bash
-.venv/bin/python task1_chatbot/eval/retrieval_check.py
+uv run python eval/retrieval_check.py
 ```
 
 The script reports:
@@ -106,16 +106,16 @@ To add a question, append one line to `eval/retrieval_queries.jsonl`:
 
 This measures retrieval only, not the quality of chatbot answers.
 
-### Results (2026-12-01, dataset revision in `data/raw/REVISION.txt`)
+### Results (2026-12-01, dataset revision in `../data/raw/REVISION.txt`)
 
 | Set | Mode | hit@1 | hit@3 | hit@5 | hit@10 | MRR@10 |
 |---|---|---|---|---|---|---|
 | Paraphrased | dense | 0.533 | 0.667 | 0.733 | 0.933 | 0.637 |
 | Paraphrased | bm25 | 0.600 | 0.733 | 0.800 | 0.867 | 0.690 |
-| Paraphrased | hybrid | 0.467 | 0.667 | 0.800 | 0.933 | 0.613 |
+| Paraphrased | hybrid | 0.467 | 0.800 | 0.933 | 0.933 | 0.641 |
 | Copied sentences | dense | 0.665 | 0.760 | 0.790 | 0.835 | 0.718 |
 | Copied sentences | bm25 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
-| Copied sentences | hybrid | 0.890 | 0.980 | 1.000 | 1.000 | 0.934 |
+| Copied sentences | hybrid | 0.910 | 1.000 | 1.000 | 1.000 | 0.955 |
 
 Exact title lookup (case-insensitive) found 1,000 of 1,000 stories.
 
@@ -124,12 +124,12 @@ Exact title lookup (case-insensitive) found 1,000 of 1,000 stories.
 ## Tests
 
 ```bash
-.venv/bin/pytest -q task1_chatbot     # chunking and title normalization
-.venv/bin/ruff check task1_chatbot
+uv run pytest     # chunking and title normalization
+uv run ruff check
 ```
 
 ## Next steps
 
 - Decide on a reranker (`bge-reranker-base`) and measure its effect on hit@5 and latency.
 - Grow the paraphrased set to about 50 questions.
-- Build the query router, context assembly, LLM answering (Qwen2.5-3B on vLLM) and `/chat` in Rust.
+- Run the API against the real model (see [llm_server.md](llm_server.md)) and evaluate the answers.

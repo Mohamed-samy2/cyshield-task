@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story Chat</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 16px;
+         display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; }
+  header { display: flex; justify-content: space-between; align-items: center; }
+  #log { flex: 1; overflow-y: auto; }
+  .msg { white-space: pre-wrap; border: 1px solid var(--line); border-radius: 8px;
+         padding: 8px 12px; margin: 8px 0; }
+  .user { margin-left: 15%; }
+  .note { font-size: 12px; opacity: .7; white-space: pre-wrap; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; padding: 10px; font: inherit; }
+  button { padding: 8px 14px; font: inherit; }
+</style>
+</head>
+<body>
+<header><h1>Story Chat</h1><button id="reset" type="button">New chat</button></header>
+<div id="log" aria-live="polite"></div>
+<form id="form">
+  <input id="query" maxlength="2000" placeholder="Ask about the stories…" autocomplete="off" required>
+  <button id="send">Send</button>
+</form>
+<script>
+const $ = (id) => document.getElementById(id);
+let session = null;
+
+function add(className, text) {
+  const el = document.createElement("div");
+  el.className = className;
+  el.textContent = text; // model and story text are never parsed as HTML
+  $("log").append(el);
+  el.scrollIntoView();
+  return el;
+}
+
+function handle(name, data, view) {
+  if (name === "tool") {
+    view.tools.textContent += `🔎 ${data.name} ${JSON.stringify(data.arguments)}\n`;
+    view.answer.textContent = "";
+  } else if (name === "token") {
+    view.answer.textContent += data.text;
+  } else if (name === "done") {
+    session = data.session_id;
+    view.answer.textContent = data.answer;
+    if (data.sources.length) {
+      add("note", "Sources: " + data.sources.map((s) => `${s.title} (ID ${s.story_id})`).join("; "));
+    }
+  } else if (name === "error") {
+    view.answer.textContent = data.error;
+  }
+  view.answer.scrollIntoView();
+}
+
+async function ask(query) {
+  add("msg user", query);
+  const view = { tools: add("note", ""), answer: add("msg", "…") };
+  const response = await fetch("/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ query, session_id: session, stream: true }),
+  });
+  if (!response.ok) throw new Error((await response.json()).error);
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const blocks = buffer.split("\n\n");
+    buffer = blocks.pop();
+    for (const block of blocks) {
+      const name = block.match(/^event: (.*)$/m)?.[1];
+      const data = block.match(/^data: (.*)$/m)?.[1];
+      if (name && data) handle(name, JSON.parse(data), view);
+    }
+  }
+}
+
+$("form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const query = $("query").value.trim();
+  if (!query) return;
+  $("query").value = "";
+  $("send").disabled = $("reset").disabled = true;
+  try { await ask(query); } catch (e) { add("msg", `Request failed: ${e.message}`); }
+  $("send").disabled = $("reset").disabled = false;
+  $("query").focus();
+});
+
+$("reset").addEventListener("click", async () => {
+  if (session) await fetch(`/sessions/${encodeURIComponent(session)}`, { method: "DELETE" });
+  session = null;
+  $("log").replaceChildren();
+});
+</script>
+</body>
+</html>

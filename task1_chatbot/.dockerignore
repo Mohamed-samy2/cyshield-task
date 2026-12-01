@@ -1,0 +1,6 @@
+# Only the source and the lock file are needed in the build context.
+*
+!pyproject.toml
+!uv.lock
+!src/
+**/__pycache__

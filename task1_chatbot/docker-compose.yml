@@ -1,5 +1,5 @@
-# Task 1 stack. Run from the repo root:
-#   docker compose -f task1_chatbot/docker-compose.yml up -d
+# Task 1 stack. Run from task1_chatbot/:
+#   docker compose up -d
 name: story-task1
 
 services:
@@ -9,7 +9,7 @@ services:
     ports:
       # Bound to localhost only: this Qdrant has no authentication.
       - "127.0.0.1:6333:6333" # REST API and dashboard
-      - "127.0.0.1:6334:6334" # gRPC (used by the Rust client)
+      - "127.0.0.1:6334:6334" # gRPC
     volumes:
       - ../data/qdrant:/qdrant/storage
     healthcheck:
@@ -23,3 +23,57 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  llm:
+    # Download the model first: uv run python -m chatbot.ingest.fetch_gguf
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-v1.1.0
+    restart: unless-stopped
+    command:
+      - --model=/models/qwen2.5-3b-instruct-q4_k_m.gguf
+      - --alias=Qwen/Qwen2.5-3B-Instruct
+      - --host=0.0.0.0
+      - --port=8000
+      - --ctx-size=${LLM_MAX_MODEL_LEN:-8192}
+      - --parallel=1 # one slot, so a request can use the whole context
+      - --n-gpu-layers=99
+      - --jinja # needed for tool calls
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ../models/gguf:/models:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
+
+  api:
+    build: .
+    image: story-api:latest
+    restart: unless-stopped
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      LLM_BASE_URL: http://llm:8000/v1
+      LLM_MODEL: Qwen/Qwen2.5-3B-Instruct
+      EMBEDDER_DIR: /models/bge-base
+    ports:
+      - "127.0.0.1:8080:8080" # chat page and API (no authentication)
+    volumes:
+      - ../models/bge-base:/models/bge-base:ro
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      # Liveness only: stays healthy while the LLM is still loading.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5

@@ -56,3 +56,17 @@ Decisions marked **(user)** were negotiated and chosen by the user; others are m
 
 ## D11. CPU optimization plan (Task 3)
 - GGUF Q4_K_M (and compare Q5/Q8) for the LLM, int8 ONNX for embeddings, prompt budget reduction (fewer/shorter chunks), streaming, KV prompt cache for the shared system prompt, thread tuning, and measured p50/p95 latency under documented conditions. A distilled/pruned model is out of scope but discussed as a further step.
+
+## D12. Chat design (user, 2026-12-01)
+- Server-side in-memory sessions (30-minute idle expiry).
+- The model has tools (`get_story`, `find_story_by_title`, `list_stories_by_genre`, `search_stories`), at most 3 rounds. A rules router runs clear ID/title/genre lookups itself; a missing ID is refused without calling the model.
+- Hybrid results are grouped by story in code, because Qdrant's grouped query gave unstable hybrid rankings.
+- vLLM runs locally on the 6GB RTX 2060; the API serves a chat page at `/`. No reranker yet.
+
+## D13. Python only, one project per task (user, 2026-12-01)
+- The Rust API is replaced by Python (FastAPI) with LangChain for the model and tools. This supersedes D8 and every mention of Rust.
+- Each task folder is a separate project (dependencies, lock file, config, Dockerfile/compose where needed). Only `data/`, `models/` and the PDF are shared. This supersedes the root compose file and `services/api`.
+- The Rust code is kept in the local git ref `refs/backup/rust-api`.
+
+## D14. llama.cpp only (user, 2026-12-01)
+- vLLM is removed. llama.cpp serves the model for all tasks, on the local GPU for Tasks 1 and 2 and on CPU for Task 3. This supersedes D6 and every other mention of vLLM.
