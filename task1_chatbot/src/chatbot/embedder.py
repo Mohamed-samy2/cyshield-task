@@ -1,4 +1,4 @@
-"""bge-base-en-v1.5 on ONNX Runtime: CLS pooling and L2 normalisation."""
+"""The embedding model on ONNX Runtime: CLS pooling and L2 normalisation."""
 
 import numpy as np
 import onnxruntime as ort

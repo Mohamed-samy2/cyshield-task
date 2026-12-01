@@ -59,7 +59,7 @@ Decisions marked **(user)** were negotiated and chosen by the user; others are m
 
 ## D12. Chat design (user, 2026-12-01)
 - Server-side in-memory sessions (30-minute idle expiry).
-- The model has tools (`get_story`, `find_story_by_title`, `list_stories_by_genre`, `search_stories`), at most 3 rounds. A rules router runs clear ID/title/genre lookups itself; a missing ID is refused without calling the model.
+- The model has tools (`get_story`, `find_story_by_title`, `list_stories_by_genre`, `search_stories`), at most 3 rounds. The rules router was later removed, so the model chooses every lookup.
 - Hybrid results are grouped by story in code, because Qdrant's grouped query gave unstable hybrid rankings.
 - vLLM runs locally on the 6GB RTX 2060; the API serves a chat page at `/`. No reranker yet.
 

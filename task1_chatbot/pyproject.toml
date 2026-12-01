@@ -15,6 +15,7 @@ dependencies = [
   "onnxruntime>=1.20",
   "qdrant-client>=1.12",
   "tokenizers>=0.20",
+  "python-dotenv>=1.0",
 ]
 
 [dependency-groups]

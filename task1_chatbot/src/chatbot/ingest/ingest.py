@@ -14,7 +14,6 @@ from chatbot.config import (
     BM25_MODEL,
     COLLECTION,
     DATASET_FILE,
-    EMBEDDING_DIM,
     MAX_TOKENS,
     QDRANT_URL,
     RAW_DIR,
@@ -43,12 +42,10 @@ def build_chunks(df: pd.DataFrame, embedder: Embedder) -> list[dict]:
     return rows
 
 
-def create_collection(client: QdrantClient) -> None:
+def create_collection(client: QdrantClient, dim: int) -> None:
     client.create_collection(
         COLLECTION,
-        vectors_config={
-            "dense": models.VectorParams(size=EMBEDDING_DIM, distance=models.Distance.COSINE)
-        },
+        vectors_config={"dense": models.VectorParams(size=dim, distance=models.Distance.COSINE)},
         sparse_vectors_config={"bm25": models.SparseVectorParams(modifier=models.Modifier.IDF)},
     )
     for field, schema in (
@@ -82,7 +79,7 @@ def main() -> None:
     print(f"{len(df)} stories -> {len(rows)} chunks (longest {longest} tokens)")
 
     started = time.time()
-    create_collection(client)
+    create_collection(client, len(embedder.embed_query("vector size")))
     for start in range(0, len(rows), UPSERT_BATCH):
         batch = rows[start : start + UPSERT_BATCH]
         batch_texts = texts[start : start + UPSERT_BATCH]

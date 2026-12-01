@@ -27,7 +27,7 @@
 | payload.text | string |
 
 ## ChatRequest / ChatResponse
-Request: `query`, optional `top_k`, `stream`. Response: `answer`, `sources[] {story_id, title, genre, snippet}`, `route` (id/title/genre/semantic), `grounded` (bool; false when declined).
+Request: `query`, optional `top_k`, `stream`. Response: `answer`, `sources[] {story_id, title, genre, snippet}`, `grounded` (bool; false when declined).
 
 ## ClassifyRequest / ClassifyResponse
 Request: `text`. Response: `genre`, `confidence`, optional `top_k[] {genre, score}`.

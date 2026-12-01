@@ -1,4 +1,4 @@
-"""One chat turn: optional router lookup, then the model calls tools until it answers."""
+"""One chat turn: the model calls tools until it answers."""
 
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -7,9 +7,8 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import BaseTool
 
-from chatbot.api.router import Route
 from chatbot.api.sessions import History
-from chatbot.api.tools import FIND_BY_TITLE, GET_STORY, LIST_BY_GENRE, SEARCH, Source
+from chatbot.api.tools import SEARCH, Source
 
 MAX_TOOL_ROUNDS = 3
 # Tool text allowed per turn (roughly 4,500 tokens), so the prompt fits 8,192 tokens.
@@ -30,7 +29,6 @@ SYSTEM_PROMPT = (
 class Answer:
     answer: str
     sources: list[Source]
-    route: str
 
     @property
     def grounded(self) -> bool:
@@ -40,7 +38,6 @@ class Answer:
         return {
             "answer": self.answer,
             "sources": [s.as_dict() for s in self.sources],
-            "route": self.route,
             "grounded": self.grounded,
         }
 
@@ -49,19 +46,6 @@ def _truncate(text: str, limit: int) -> str:
     if limit <= 0:
         return "(no room left for more story text)"
     return text if len(text) <= limit else text[:limit] + "\n(text cut off)"
-
-
-def _routed_call(route: Route) -> dict | None:
-    """The lookup the router already knows is needed."""
-    lookups = {
-        "id": (GET_STORY, "story_id"),
-        "title": (FIND_BY_TITLE, "title"),
-        "genre": (LIST_BY_GENRE, "genre"),
-    }
-    if route.name not in lookups:
-        return None
-    name, argument = lookups[route.name]
-    return {"name": name, "args": {argument: route.value}, "id": "router", "type": "tool_call"}
 
 
 def _system_message(history: History) -> SystemMessage:
@@ -115,7 +99,6 @@ async def run_turn(
     llm: BaseChatModel,
     tools: list[BaseTool],
     history: History,
-    route: Route,
     question: str,
 ) -> AsyncIterator[tuple[str, object]]:
     """Yields ("tool", {...}) and ("token", {...}) events, then ("done", Answer)."""
@@ -126,16 +109,6 @@ async def run_turn(
     turn = _Turn(tools, messages)
 
     looked_up = False
-    if call := _routed_call(route):
-        async for event in turn.run(AIMessage("", tool_calls=[call])):
-            yield event
-        looked_up = True
-        # A missing ID needs no model call, and must never be answered with a guess.
-        if route.name == "id" and not turn.sources:
-            text = f"{NOT_FOUND} There is no story with ID {route.value}."
-            yield "done", Answer(text, [], route.name)
-            return
-
     with_tools = llm.bind_tools(tools)
     rounds = 0
     while True:
@@ -173,5 +146,5 @@ async def run_turn(
             raise RuntimeError("the model returned an empty answer")
         refused = text.startswith(NOT_FOUND.rstrip("."))
         sources = [] if refused else _cited(text, list(turn.sources.values()))
-        yield "done", Answer(text, sources, route.name)
+        yield "done", Answer(text, sources)
         return

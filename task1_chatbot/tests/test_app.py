@@ -3,32 +3,35 @@ import json
 from fastapi.testclient import TestClient
 
 from chatbot.api.app import Services, create_app
-from chatbot.api.router import Router
 from chatbot.api.sessions import Sessions
-from fakes import FakeLlm, fake_tools, says
+from fakes import FakeLlm, calls, fake_tools, says
 
 
 def client(llm, healthy=True):
     async def health():
         return healthy, True
 
-    services = Services(llm, fake_tools([]), Router([], []), Sessions(60), health)
+    services = Services(llm, fake_tools([]), Sessions(60), health)
     return TestClient(create_app(services))
 
 
+def read_seven():
+    return calls("get_story", '{"story_id": 7}')
+
+
 def test_chat_returns_the_contract_shape_and_keeps_the_session():
-    llm = FakeLlm(says("In Seven."), says("Still Seven."))
+    llm = FakeLlm(read_seven(), says("In Seven."), says("Still Seven."))
     with client(llm) as api:
         first = api.post("/chat", json={"query": "story 7"}).json()
-        assert set(first) == {"session_id", "answer", "sources", "route", "grounded"}
-        assert first["route"] == "id" and first["sources"][0]["story_id"] == 7
+        assert set(first) == {"session_id", "answer", "sources", "grounded"}
+        assert first["sources"][0]["story_id"] == 7
         again = {"query": "and then?", "session_id": first["session_id"]}
         assert api.post("/chat", json=again).json()["session_id"] == first["session_id"]
     assert any(m.content == "In Seven." for m in llm.seen[-1][0])
 
 
 def test_streaming_sends_tool_token_and_done_events():
-    with client(FakeLlm(says("In Seven."))) as api:
+    with client(FakeLlm(read_seven(), says("In Seven."))) as api:
         body = api.post("/chat", json={"query": "story 7", "stream": True}).text
     events = [block.split("\n") for block in body.strip().split("\n\n")]
     assert [e[0] for e in events] == ["event: tool", "event: token", "event: done"]

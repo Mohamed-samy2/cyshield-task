@@ -28,8 +28,16 @@ services:
     # Download the model first: uv run python -m chatbot.ingest.fetch_gguf
     image: ghcr.io/ggml-org/llama.cpp:server-v1.1.0  # CPU build; GPU: server-cuda-v1.1.0
     restart: unless-stopped
+    environment:
+      GGUF_REPO: ${GGUF_REPO:-Qwen/Qwen2.5-3B-Instruct-GGUF}
+      GGUF_FILE: ${GGUF_FILE:-qwen2.5-3b-instruct-q4_k_m.gguf}
+    # The model is in models/<model name>, as fetch_gguf saves it; a shell works out the name.
+    entrypoint:
+      - bash
+      - -c
+      - 'exec /app/llama-server --model "/models/$${GGUF_REPO##*/}/$$GGUF_FILE" "$$@"'
+      - llama-server
     command: >-
-      --model /models/qwen2.5-3b-instruct-q4_k_m.gguf
       --alias Qwen/Qwen2.5-3B-Instruct
       --host 0.0.0.0
       --port 8000
@@ -41,7 +49,7 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
-      - ../models/gguf:/models:ro
+      - ../models:/models:ro
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
       interval: 10s
@@ -61,7 +69,8 @@ services:
       QDRANT_URL: http://qdrant:6333
       LLM_BASE_URL: http://llm:8000/v1
       LLM_MODEL: Qwen/Qwen2.5-3B-Instruct
-      EMBEDDER_DIR: /models/bge-base
+      EMBEDDER_REPO: ${EMBEDDER_REPO:-IEITYuan/Yuan-embedding-2.0-en}
+      SHARED_DIR: / # the model is read from /models/<model name>
     ports:
       - "127.0.0.1:8080:8080" # chat page and API (no authentication)
     volumes:

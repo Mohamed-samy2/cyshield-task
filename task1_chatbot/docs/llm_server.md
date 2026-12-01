@@ -15,7 +15,7 @@ Giving WSL more memory is recommended: set `memory=12GB` under `[wsl2]` in `%Use
 ## Start (from `task1_chatbot/`)
 
 ```bash
-uv run python -m chatbot.ingest.fetch_gguf   # about 2.1 GB -> ../models/gguf (do this first)
+uv run python -m chatbot.ingest.fetch_gguf   # about 2.1 GB -> ../models/<model name> (do this first)
 docker compose up -d llm
 docker compose logs -f llm
 ```

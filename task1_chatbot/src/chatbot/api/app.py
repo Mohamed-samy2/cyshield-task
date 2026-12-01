@@ -22,7 +22,6 @@ from pydantic import BaseModel, Field, field_validator
 
 from chatbot import config
 from chatbot.api.chat import run_turn
-from chatbot.api.router import Router
 from chatbot.api.sessions import Sessions, Turn
 from chatbot.api.tools import build_tools
 from chatbot.embedder import Embedder
@@ -38,7 +37,6 @@ PAGE = Path(__file__).parent / "static" / "index.html"
 class Services:
     llm: BaseChatModel
     tools: list[BaseTool]
-    router: Router
     sessions: Sessions
     health: object  # async () -> (llm ok, qdrant ok)
 
@@ -73,7 +71,6 @@ def load_services() -> Services:
     return Services(
         llm=llm,
         tools=build_tools(store, genres, config.TOP_K),
-        router=Router([c.title for c in catalog], genres),
         sessions=Sessions(config.SESSION_TTL_MINUTES * 60),
         health=health,
     )
@@ -95,9 +92,7 @@ class ChatRequest(BaseModel):
 async def _events(services: Services, request: ChatRequest) -> AsyncIterator[tuple[str, dict]]:
     """Runs one turn and stores it in the session when it succeeds."""
     session_id, history = services.sessions.open(request.session_id)
-    route = services.router.route(request.query)
-    log.info("chat request: route=%s", route.name)
-    turn = run_turn(services.llm, services.tools, history, route, request.query)
+    turn = run_turn(services.llm, services.tools, history, request.query)
     async for name, data in turn:
         if name != "done":
             yield name, data

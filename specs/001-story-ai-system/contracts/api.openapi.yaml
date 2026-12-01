@@ -80,7 +80,6 @@ components:
         sources:
           type: array
           items: {$ref: '#/components/schemas/Source'}
-        route: {type: string, enum: [id, title, genre, semantic]}
         grounded: {type: boolean}
     ClassifyResponse:
       type: object

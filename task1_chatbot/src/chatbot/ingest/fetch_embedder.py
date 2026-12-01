@@ -1,4 +1,4 @@
-"""Download the prebuilt ONNX export of bge-base-en-v1.5 (no torch needed)."""
+"""Download the prebuilt ONNX export of the embedding model (no torch needed)."""
 
 from huggingface_hub import hf_hub_download
 

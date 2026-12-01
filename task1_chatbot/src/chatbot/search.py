@@ -80,7 +80,7 @@ class Store:
         return [Chunk.from_payload(p.payload) for p in points]
 
     def catalog(self) -> list[Chunk]:
-        """First chunk of every story: titles and genres for the router."""
+        """First chunk of every story: titles and genres."""
         return self._scroll(chunk_idx=0)
 
     def story(self, story_id: int) -> list[Chunk]:

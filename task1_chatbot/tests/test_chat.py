@@ -3,31 +3,21 @@ import asyncio
 from langchain_core.messages import ToolMessage
 
 from chatbot.api import chat
-from chatbot.api.router import SEMANTIC, Route
 from chatbot.api.sessions import History, Turn
 from fakes import FakeLlm, calls, fake_tools, says
 
 FOLLOW_UP = History([Turn("q", "a")], [(7, "Seven")])
 
 
-def run(llm, tools, history=None, route=SEMANTIC):
+def run(llm, tools, history=None):
     async def collect():
-        turn = chat.run_turn(llm, tools, history or History(), route, "question?")
+        turn = chat.run_turn(llm, tools, history or History(), "question?")
         return [event async for event in turn]
 
     events = asyncio.run(collect())
     assert events[-1][0] == "done"
     shown = "".join(data["text"] for name, data in events if name == "token")
     return events[-1][1], shown
-
-
-def test_routed_lookup_runs_before_the_model():
-    log, llm = [], FakeLlm(says("Seven is scary."))
-    answer, _ = run(llm, fake_tools(log), route=Route("id", 7))
-    assert log == [("get_story", {"story_id": 7})]
-    assert isinstance(llm.seen[0][0][-1], ToolMessage)
-    assert answer.route == "id" and answer.grounded
-    assert [s.story_id for s in answer.sources] == [7], "only the cited story"
 
 
 def test_model_chosen_tools_are_executed():
@@ -62,16 +52,9 @@ def test_tool_rounds_are_limited():
     assert [offered for _, offered in llm.seen] == [True, True, True, False]
 
 
-def test_a_missing_id_is_refused_without_calling_the_model():
-    llm = FakeLlm()
-    answer, _ = run(llm, fake_tools([], empty=True), route=Route("id", 523))
-    assert answer.answer.startswith(chat.NOT_FOUND) and "523" in answer.answer
-    assert not answer.grounded and llm.seen == []
-
-
 def test_refusals_cite_no_sources():
-    llm = FakeLlm(says(f"{chat.NOT_FOUND} No dragons."))
-    answer, _ = run(llm, fake_tools([]), route=Route("id", 1))
+    llm = FakeLlm(calls("search_stories"), says(f"{chat.NOT_FOUND} No dragons."))
+    answer, _ = run(llm, fake_tools([]))
     assert not answer.grounded and answer.sources == []
 
 
@@ -89,7 +72,7 @@ def test_bad_tool_calls_are_reported_back_to_the_model():
 
 
 def test_tool_text_is_kept_within_the_budget():
-    llm = FakeLlm(calls("search_stories"), says("Seven."))
-    run(llm, fake_tools([], text="é" * 20_000), route=Route("id", 7))
-    used = sum(len(m.content) for m in llm.seen[1][0] if isinstance(m, ToolMessage))
+    llm = FakeLlm(calls("search_stories"), calls("search_stories"), says("Seven."))
+    run(llm, fake_tools([], text="é" * 20_000))
+    used = sum(len(m.content) for m in llm.seen[-1][0] if isinstance(m, ToolMessage))
     assert used < chat.TOOL_BUDGET_CHARS + 100

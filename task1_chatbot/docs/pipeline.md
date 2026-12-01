@@ -1,6 +1,6 @@
 # Task 1: Ingestion and Retrieval Pipeline
 
-**Status:** ingestion, retrieval, the query router and the Python chat API are implemented. Answers from the real LLM have not been tested yet.
+**Status:** ingestion, retrieval and the Python chat API are implemented. Answers from the real LLM have not been tested yet.
 
 ## Overview
 
@@ -9,7 +9,7 @@ flowchart LR
     subgraph Ingestion["Ingestion (offline)"]
         A[Hugging Face CSV<br/>1,000 stories] --> B[Newline chunking<br/>+ short-line merge]
         B --> C[Prefix title and genre]
-        C --> D[Dense vector<br/>bge-base ONNX]
+        C --> D[Dense vector<br/>ONNX embedder]
         C --> E[BM25 vector<br/>computed by Qdrant]
         D --> F[(Qdrant<br/>stories: 18,262 points)]
         E --> F
@@ -34,7 +34,7 @@ uv sync                                                          # Python enviro
 docker compose up -d --wait  # Qdrant
 
 uv run python -m chatbot.ingest.download_dataset        # dataset -> data/raw/
-uv run python -m chatbot.ingest.fetch_embedder          # model (about 420 MB) -> models/bge-base/
+uv run python -m chatbot.ingest.fetch_embedder          # EMBEDDER_REPO -> models/<model name>/
 uv run python -m chatbot.ingest.ingest                  # about 23 minutes on 12 CPU threads
 ```
 
@@ -47,7 +47,7 @@ uv run python -m chatbot.ingest.ingest                  # about 23 minutes on 12
 | Download | Saves the unmodified CSV and records the dataset revision in `../data/raw/REVISION.txt`. | `src/chatbot/ingest/download_dataset.py` |
 | Chunk | Splits on newlines and drops blank lines. Lines are joined until a chunk has at least 30 tokens; a short remainder joins the previous chunk. No overlap. | `src/chatbot/ingest/chunk.py` |
 | Context | The embedded text is `Title: ...`, `Genre: ...`, then the chunk. | `src/chatbot/ingest/chunk.py` |
-| Dense vector | `bge-base-en-v1.5` (ONNX, CPU), 768 dimensions, first-token pooling, normalized. | `src/chatbot/embedder.py` |
+| Dense vector | The `EMBEDDER_REPO` model (ONNX, CPU), first-token pooling, normalized. Changing the model needs `ingest --recreate`. | `src/chatbot/embedder.py` |
 | Keyword vector | Native Qdrant BM25 (`qdrant/bm25`) with IDF. See [spike_sparse.md](spike_sparse.md). | `src/chatbot/ingest/ingest.py` |
 | Store and verify | Upserts in batches of 256, then checks the point count and that all 1,000 stories are present. | `src/chatbot/ingest/ingest.py` |
 
@@ -65,14 +65,14 @@ Collection `stories`: one point per chunk. The point ID is derived from the stor
 | `genre` | Genre label | yes |
 | `chunk_idx` | Position in the story, from 0 | yes |
 | `text` | Chunk text without the title/genre prefix | no |
-| vector `dense` | 768 floats, cosine | |
+| vector `dense` | Size set by the embedding model, cosine | |
 | vector `bm25` | Sparse term weights | |
 
 A full story is rebuilt by joining its chunks in `chunk_idx` order with newlines. Wording is preserved; blank lines and indentation are not.
 
 ## Retrieval
 
-1. Embed the question, adding the bge query prefix.
+1. Embed the question, adding the bge query prefix (`QUERY_PREFIX` in `config.py`).
 2. Fetch the top 100 chunks by dense similarity and the top 100 by BM25.
 3. Fuse both lists with Reciprocal Rank Fusion.
 4. Take the top 200 fused chunks and group them by `story_id` in code, so each story appears once. Qdrant's grouped query is not used: its hybrid rankings varied between identical runs.
@@ -87,26 +87,20 @@ Needs Qdrant running and ingestion completed.
 uv run python eval/retrieval_check.py
 ```
 
-The script reports:
+The script prints the scores and writes them to `eval/<model name>.csv`:
 
-- **hit@k:** share of questions whose expected story is in the top k results.
-- **MRR@10:** average of 1/rank of the expected story (0 if it is not in the top 10).
-- Results for `dense`, `bm25` and `hybrid` on two question sets, plus an exact title lookup check.
+- **hit@k:** share of questions with an expected story in the top k results.
+- **MRR@10:** average of 1/rank of the first expected story (0 if none is in the top 10).
+- Results for `dense`, `bm25` and `hybrid`, per question type and for each whole set (`all`). It also checks exact title lookup.
 
 | Question set | Source | Use |
 |---|---|---|
-| Paraphrased (15) | `eval/retrieval_queries.jsonl`, written by hand | Closest to real questions |
-| Copied sentences (200) | Generated from story text with a fixed seed | Sanity check only; favors keyword search |
-
-To add a question, append one line to `eval/retrieval_queries.jsonl`:
-
-```json
-{"query": "A new keeper of a coastal beacon starts questioning why he exists", "story_id": 199924}
-```
+| `test_set` (52 of 60) | `eval/test_set.jsonl`; questions with no expected story (all genre, most unanswerable) are skipped | Main benchmark |
+| `copied_sentences` (200) | Generated from story text with a fixed seed | Sanity check only; favors keyword search |
 
 This measures retrieval only, not the quality of chatbot answers.
 
-### Results (2026-12-01, dataset revision in `../data/raw/REVISION.txt`)
+### Earlier results (2026-12-01, `bge-base-en-v1.5`, previous 15 paraphrased questions; dataset revision in `../data/raw/REVISION.txt`)
 
 | Set | Mode | hit@1 | hit@3 | hit@5 | hit@10 | MRR@10 |
 |---|---|---|---|---|---|---|
@@ -131,5 +125,4 @@ uv run ruff check
 ## Next steps
 
 - Decide on a reranker (`bge-reranker-base`) and measure its effect on hit@5 and latency.
-- Grow the paraphrased set to about 50 questions.
 - Run the API against the real model (see [llm_server.md](llm_server.md)) and evaluate the answers.
