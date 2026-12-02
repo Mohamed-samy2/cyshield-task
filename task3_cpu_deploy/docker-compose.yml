@@ -1,0 +1,68 @@
+# Task 3 stack (CPU only). Run from task3_cpu_deploy/:
+#   cp .env.example .env && docker compose up -d --build
+# Put the GGUF files in ../models and the genre list in ../data/processed/genres.json.
+name: story-task3
+
+services:
+  llama:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    volumes:
+      - ../models:/models:ro
+    # --mlock pins the model in RAM (no swapping); it needs permission to lock memory.
+    cap_add: [IPC_LOCK]
+    ulimits:
+      memlock: -1
+    # All settings come from .env. -c is shared by --parallel slots (per-request context = c / parallel).
+    command: >
+      -m /models/${LLAMA_MODEL_FILE}
+      --lora /models/${LLAMA_LORA_FILE} --lora-init-without-apply
+      --alias ${LLM_MODEL}
+      -c ${LLAMA_CTX} --parallel ${LLAMA_PARALLEL} -t ${LLAMA_THREADS}
+      --jinja --flash-attn on
+      --cache-type-k ${LLAMA_KV_TYPE_K} --cache-type-v ${LLAMA_KV_TYPE_V}
+      --mlock
+      --host 0.0.0.0 --port 8080
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6333:6333" # no authentication: localhost only
+    volumes:
+      - ../data/qdrant:/qdrant/storage
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GENRES_FILE: /app/data/genres.json
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../data/processed/genres.json:/app/data/genres.json:ro
+      - fastembed-cache:/cache/fastembed
+    depends_on:
+      llama:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+
+volumes:
+  fastembed-cache:

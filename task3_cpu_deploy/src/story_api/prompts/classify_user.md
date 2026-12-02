@@ -1,0 +1,4 @@
+Story:
+{story}
+
+Genre:

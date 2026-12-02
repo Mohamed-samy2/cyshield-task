@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story AI</title>
+<style>
+  :root { --bg:#f6f5f2; --panel:#fff; --ink:#1d1d1f; --mute:#6b6b70; --line:#e4e2dc;
+          --accent:#3d5afe; --user:#3d5afe; --chip:#eef0ff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141417; --panel:#1d1d22; --ink:#ececf0; --mute:#9a9aa3; --line:#2c2c33;
+            --accent:#7c8cff; --user:#4a5bd8; --chip:#262a45; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.55 system-ui,sans-serif; background:var(--bg); color:var(--ink);
+         height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; gap:12px; align-items:center; padding:12px 20px;
+           border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { font-size:16px; margin:0; flex:1; }
+  nav button { border:0; background:none; color:var(--mute); padding:6px 12px; border-radius:8px;
+               font:inherit; cursor:pointer; }
+  nav button.on { background:var(--chip); color:var(--accent); font-weight:600; }
+  main { flex:1; min-height:0; display:flex; flex-direction:column; max-width:820px; width:100%;
+         margin:0 auto; }
+  section { display:none; flex:1; min-height:0; flex-direction:column; }
+  section.on { display:flex; }
+  #log { flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:14px; }
+  .msg { max-width:85%; padding:10px 14px; border-radius:14px; white-space:pre-wrap;
+         word-wrap:break-word; }
+  .user { align-self:flex-end; background:var(--user); color:#fff; border-bottom-right-radius:4px; }
+  .bot { align-self:flex-start; background:var(--panel); border:1px solid var(--line);
+         border-bottom-left-radius:4px; }
+  .bot.err { border-color:#d33; color:#d33; }
+  .meta { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .chip { font-size:12px; padding:2px 9px; border-radius:99px; background:var(--chip);
+          color:var(--accent); }
+  .chip.tool { color:var(--mute); background:transparent; border:1px dashed var(--line); }
+  .hint { color:var(--mute); text-align:center; margin:auto; }
+  .hint button { margin:4px; border:1px solid var(--line); background:var(--panel); color:var(--ink);
+                 border-radius:99px; padding:6px 12px; cursor:pointer; font:inherit; }
+  form { display:flex; gap:8px; padding:14px 20px; border-top:1px solid var(--line);
+         background:var(--panel); }
+  textarea, input { flex:1; font:inherit; color:inherit; background:var(--bg);
+                    border:1px solid var(--line); border-radius:10px; padding:10px 12px; resize:none; }
+  textarea:focus, input:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .go { border:0; background:var(--accent); color:#fff; padding:0 18px; border-radius:10px;
+        font:inherit; font-weight:600; cursor:pointer; }
+  .go:disabled { opacity:.5; cursor:default; }
+  #cls { padding:20px; gap:12px; }
+  #cls textarea { flex:1; }
+  #result { font-size:20px; font-weight:600; min-height:32px; }
+  .row { display:flex; gap:12px; align-items:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 Story AI <span style="color:var(--mute);font-weight:400">· CPU</span></h1>
+  <nav><button id="t-chat" class="on">Chat</button><button id="t-cls">Classify</button></nav>
+  <button id="clear" class="go" style="padding:6px 12px;background:var(--chip);color:var(--accent)">New chat</button>
+</header>
+<main>
+  <section id="chat" class="on">
+    <div id="log"></div>
+    <form id="form">
+      <textarea id="q" rows="1" placeholder="Ask about any story…" autofocus></textarea>
+      <button class="go" id="send">Send</button>
+    </form>
+  </section>
+  <section id="cls" style="display:none">
+    <textarea id="story" placeholder="Paste a story to classify its genre…"></textarea>
+    <div class="row"><button class="go" id="run" style="padding:10px 18px">Classify</button>
+      <span id="result"></span></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const log = $("log"), q = $("q"), send = $("send");
+let history = [];
+const examples = ["Tell me about stories in the Science Fiction genre",
+  "What is the story with ID 523 about?", "Find me a story about adventure and friendship"];
+
+function hint() {
+  log.innerHTML = '<div class="hint">Try one of these:<br></div>';
+  examples.forEach((e) => { const b = document.createElement("button"); b.textContent = e;
+    b.onclick = () => { q.value = e; $("form").requestSubmit(); }; log.firstChild.append(b); });
+}
+hint();
+
+function show(tab) {
+  ["chat", "cls"].forEach((t) => { $(t).style.display = t === tab ? "flex" : "none";
+    $("t-" + t).classList.toggle("on", t === tab); });
+}
+$("t-chat").onclick = () => show("chat"); $("t-cls").onclick = () => show("cls");
+$("clear").onclick = () => { history = []; hint(); };
+
+function add(cls, text = "") {
+  if (log.querySelector(".hint")) log.innerHTML = "";
+  const d = document.createElement("div"); d.className = "msg " + cls; d.textContent = text;
+  log.append(d); log.scrollTop = log.scrollHeight; return d;
+}
+function chip(parent, text, cls = "") {
+  let meta = parent.querySelector(".meta");
+  if (!meta) { meta = document.createElement("div"); meta.className = "meta"; parent.append(meta); }
+  const c = document.createElement("span"); c.className = "chip " + cls; c.textContent = text;
+  meta.append(c);
+}
+
+// Minimal SSE reader over fetch (EventSource cannot POST).
+async function* sse(res) {
+  const reader = res.body.getReader(), dec = new TextDecoder(); let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read(); if (done) return;
+    buf += dec.decode(value, { stream: true });
+    let i; while ((i = buf.indexOf("\n\n")) >= 0) {
+      const raw = buf.slice(0, i); buf = buf.slice(i + 2);
+      const ev = /event: (.*)/.exec(raw)?.[1], data = /data: (.*)/.exec(raw)?.[1];
+      if (ev) yield [ev, JSON.parse(data)];
+    }
+  }
+}
+
+$("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const question = q.value.trim(); if (!question) return;
+  q.value = ""; send.disabled = true;
+  add("user", question);
+  const bot = add("bot", "…"); let text = "", body = document.createTextNode("");
+  try {
+    const res = await fetch("/api/chat", { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, history }) });
+    bot.textContent = ""; bot.append(body);
+    for await (const [ev, d] of sse(res)) {
+      if (ev === "token") { text += d.text; body.nodeValue = text; }
+      else if (ev === "tool") chip(bot, "🔎 " + d.name, "tool");
+      else if (ev === "source") chip(bot, `${d.title} · #${d.story_id}`);
+      else if (ev === "error") { bot.classList.add("err"); body.nodeValue = text + "\n" + d.message; }
+      log.scrollTop = log.scrollHeight;
+    }
+    history.push({ role: "user", content: question }, { role: "assistant", content: text });
+  } catch (err) { bot.classList.add("err"); bot.textContent = String(err); }
+  send.disabled = false; q.focus();
+};
+q.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); } };
+
+$("run").onclick = async () => {
+  const story = $("story").value.trim(); if (!story) return;
+  $("result").textContent = "…"; $("run").disabled = true;
+  try {
+    const r = await fetch("/api/classify", { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ story }) });
+    $("result").textContent = r.ok ? "Genre: " + (await r.json()).genre : "Error " + r.status;
+  } catch (err) { $("result").textContent = String(err); }
+  $("run").disabled = false;
+};
+</script>
+</body>
+</html>
