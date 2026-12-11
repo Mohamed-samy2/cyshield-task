@@ -17,7 +17,12 @@ To change the embedding model, set `EMBEDDER_REPO` in both notebooks and run ing
 
 | Path | Content |
 |---|---|
-| `eval/search.py` | Embedder and hybrid search for the local evaluation (the notebooks hold their own copy) |
+| `eval/config.py` | Model, Qdrant, chunk-size and dataset settings |
+| `eval/dataset.py` | Loads the stories |
+| `eval/chunking.py` | Splits stories into chunks (change the chunking strategy here) |
+| `eval/embedding.py` | The embedding model |
+| `eval/store.py` | Qdrant collection, writing, and search (add reranking in `Store.rank`) |
+| `eval/upsert.py` | Script: dataset -> chunks -> embeddings -> Qdrant |
 | `eval/retrieval_check.py` | Retrieval scores -> `eval/<model name>.csv` |
 | `eval/test_set.jsonl` | Questions with their expected stories |
 | `docker-compose.yml` | Local Qdrant |
@@ -30,6 +35,7 @@ To change the embedding model, set `EMBEDDER_REPO` in both notebooks and run ing
 docker compose up -d --wait   # Qdrant on localhost:6333
 uv sync                       # data exploration notebook
 uv run ruff check
+uv run --group eval --env-file .env python eval/upsert.py            # rebuilds the collection
 uv run --group eval --env-file .env python eval/retrieval_check.py   # the collection must already be loaded
 ```
 

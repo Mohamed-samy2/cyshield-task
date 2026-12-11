@@ -1,6 +1,7 @@
-"""Story-level retrieval hit@k for dense, BM25 and hybrid (RRF) search.
+"""Story-level retrieval metrics for dense, BM25 and hybrid (RRF) search: hit@k,
+recall@k, precision@k, nDCG@k, MRR, query latency and index size.
 
-Uses `search.py`, a copy of the notebooks' search code, and writes the scores to
+Uses the pipeline files in this folder (`store.py`, `embedding.py`) and writes the scores to
 eval/<model name>.csv. Needs a running Qdrant that holds the ingested collection.
 
 Usage (from task1_chatbot):
@@ -9,20 +10,24 @@ Usage (from task1_chatbot):
 
 import csv
 import json
+import math
 import random
 import re
+import statistics
+import time
 from pathlib import Path
 
 import pandas as pd
-from huggingface_hub import hf_hub_download
 
-from search import EMBEDDER_REPO, MODES, Embedder, Store, model_name
-
-DATASET_REPO = "FareedKhan/1k_stories_100_genre"
-DATASET_REVISION = "c13f99d8b59118f63f9f67876e9e67b90578315f"
-DATASET_FILE = "1k_stories_100_genre.csv"
+from config import EMBEDDER_REPO, model_name
+from dataset import load_dataset
+from embedding import Embedder
+from store import MODES, Store
 
 KS = (1, 3, 5, 10)
+# Chunks fetched per query. Neighbouring chunks of one story are merged, so this is
+# larger than max(KS) to still leave that many distinct stories.
+CHUNK_POOL = 50
 EVAL_DIR = Path(__file__).parent
 TEST_SET = EVAL_DIR / "test_set.jsonl"
 
@@ -52,26 +57,63 @@ def sentence_queries(df: pd.DataFrame, n: int = 200, seed: int = 42) -> list[dic
     return out
 
 
-def _score(ranks: list[int | None]) -> dict:
-    shares = {f"hit@{k}": sum(r is not None and r <= k for r in ranks) / len(ranks) for k in KS}
-    mrr = sum(1 / r for r in ranks if r) / len(ranks)
-    return {key: round(value, 3) for key, value in {**shares, f"mrr@{max(KS)}": mrr}.items()}
+def top_stories(store: Store, query: str, mode: str) -> list[int]:
+    """Story ids in rank order, each story once, at the position of its best chunk."""
+    stories = dict.fromkeys(c.story_id for c in store.rank(query, CHUNK_POOL, mode))
+    return list(stories)[: max(KS)]
+
+
+def metrics_at(found: list[int], gold: list[int], k: int) -> dict[str, float]:
+    """Binary relevance: a story is relevant if it is one of the question's gold stories."""
+    relevant = [i in gold for i in found[:k]]
+    hits = sum(relevant)
+    dcg = sum(1 / math.log2(n + 1) for n, rel in enumerate(relevant, 1) if rel)
+    ideal = sum(1 / math.log2(n + 1) for n in range(1, min(len(gold), k) + 1))
+    return {
+        "hit": float(hits > 0),
+        "recall": hits / len(gold),
+        "precision": hits / k,
+        "ndcg": dcg / ideal,
+    }
+
+
+def _score(results: list[tuple[list[int], list[int], float]]) -> dict:
+    """Averages over (found story ids, gold story ids, seconds) per question."""
+    row: dict[str, float] = {}
+    for k in KS:
+        per_query = [metrics_at(found, gold, k) for found, gold, _ in results]
+        for name in ("hit", "recall", "precision", "ndcg"):
+            row[f"{name}@{k}"] = statistics.fmean(m[name] for m in per_query)
+    reciprocal = []
+    for found, gold, _ in results:
+        rank = next((n for n, i in enumerate(found, 1) if i in gold), None)
+        reciprocal.append(1 / rank if rank else 0)
+    row[f"mrr@{max(KS)}"] = statistics.fmean(reciprocal)
+    millis = sorted(seconds * 1000 for *_, seconds in results)
+    row["latency_ms_mean"] = statistics.fmean(millis)
+    row["latency_ms_p95"] = millis[min(len(millis) - 1, math.ceil(0.95 * len(millis)) - 1)]
+    return {key: round(value, 3) for key, value in row.items()}
 
 
 def evaluate(store: Store, name: str, queries: list[dict]) -> list[dict]:
     """One row per search mode and question type, plus "all" for the whole set.
-    A question's rank is that of the first chunk from one of its stories."""
+    Chunks are merged into stories before scoring. Latency covers query embedding
+    and the Qdrant search, and the first query of a mode is a warm-up that is not
+    counted. The index columns describe the whole collection, not the mode."""
+    index = store.index_info()
     rows = []
     for mode in MODES:
-        ranks: dict[str, list[int | None]] = {"all": []}
+        top_stories(store, queries[0]["query"], mode)
+        results: dict[str, list] = {"all": []}
         for q in queries:
-            found = [c.story_id for c in store.rank(q["query"], max(KS), mode)]
-            rank = next((n for n, i in enumerate(found, 1) if i in q["story_ids"]), None)
-            ranks["all"].append(rank)
-            ranks.setdefault(q["type"], []).append(rank)
-        for kind, values in ranks.items():
+            start = time.perf_counter()
+            found = top_stories(store, q["query"], mode)
+            result = (found, q["story_ids"], time.perf_counter() - start)
+            results["all"].append(result)
+            results.setdefault(q["type"], []).append(result)
+        for kind, values in results.items():
             row = {"set": name, "type": kind, "mode": mode, "queries": len(values)}
-            rows.append({**row, **_score(values)})
+            rows.append({**row, **_score(values), **index})
     return rows
 
 
@@ -86,13 +128,6 @@ def write_csv(rows: list[dict], model: str, folder: Path = EVAL_DIR) -> Path:
         writer.writeheader()
         writer.writerows({"model": model, **row} for row in rows)
     return path
-
-
-def load_dataset() -> pd.DataFrame:
-    path = hf_hub_download(
-        DATASET_REPO, DATASET_FILE, repo_type="dataset", revision=DATASET_REVISION
-    )
-    return pd.read_csv(path)
 
 
 def run(store: Store, df: pd.DataFrame, model: str = EMBEDDER_REPO) -> Path:

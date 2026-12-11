@@ -66,7 +66,7 @@ A full story is rebuilt by joining its chunks in `chunk_idx` order with newlines
 3. Fuse both lists with Reciprocal Rank Fusion.
 4. Return the top K chunks as they are. One story can fill several of the K places.
 
-The retrieval code is in both notebooks and in `eval/search.py`; keep the three copies in step. See [api.md](api.md) for the chat behavior.
+The retrieval code is in both notebooks and, split by role (`chunking.py`, `embedding.py`, `store.py`, `upsert.py`), in `eval/`; keep the copies in step. See [api.md](api.md) for the chat behavior.
 
 ## Evaluate retrieval
 
@@ -74,14 +74,21 @@ The last notebook cell runs it and writes `/kaggle/working/<model name>.csv`; th
 
 ```bash
 docker compose up -d --wait
+uv run --group eval --env-file .env python eval/upsert.py   # skip if already loaded
 uv run --group eval --env-file .env python eval/retrieval_check.py
 ```
 
-The local script writes `eval/<model name>.csv`. Both report:
+The local script writes `eval/<model name>.csv`. Chunks are merged into stories (best chunk sets a story's rank) before scoring, with binary relevance: a story is relevant if it is one of the question's expected stories. Reported at k = 1, 3, 5, 10:
 
-- **hit@k:** share of questions with a chunk of an expected story in the top k chunks.
+- **hit@k:** share of questions with an expected story in the top k.
+- **recall@k:** expected stories found in the top k, divided by the number of expected stories.
+- **precision@k:** expected stories in the top k, divided by k.
+- **nDCG@k:** discounted gain of the expected stories, divided by the best possible for that question.
 - **MRR@10:** average of 1/rank of the first expected story (0 if none is in the top 10).
-- Results for `dense`, `bm25` and `hybrid`, per question type and for each whole set (`all`). It also checks exact title lookup.
+- **latency_ms_mean / latency_ms_p95:** per query, including query embedding and the Qdrant search (one warm-up query per mode is not counted).
+- **index_points, index_dense_dim, index_dense_mb:** collection size. Qdrant does not report bytes, so `index_dense_mb` is points x dimension x 4 bytes; BM25 vectors and payload are not included.
+
+Results are given for `dense`, `bm25` and `hybrid`, per question type and for each whole set (`all`). It also checks exact title lookup.
 
 | Question set | Source | Use |
 |---|---|---|

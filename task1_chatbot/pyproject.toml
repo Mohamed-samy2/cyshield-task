@@ -16,7 +16,7 @@ dependencies = [
 
 [dependency-groups]
 # Running eval/retrieval_check.py on this machine (installs torch). Kaggle does not need it.
-eval = ["sentence-transformers>=5.0"]
+eval = ["sentence-transformers>=5.0", "torch"]
 dev = [
   "ruff>=0.7",
   "jupyterlab>=4.2",
@@ -36,3 +36,12 @@ extend-exclude = ["notebooks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+# torch built for CUDA 12.9: the NVIDIA driver on this machine supports up to 12.9.
+[[tool.uv.index]]
+name = "pytorch-cu129"
+url = "https://download.pytorch.org/whl/cu129"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu129" }
