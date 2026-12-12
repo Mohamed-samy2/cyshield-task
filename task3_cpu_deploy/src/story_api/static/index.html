@@ -130,7 +130,8 @@ $("form").onsubmit = async (e) => {
     bot.textContent = ""; bot.append(body);
     for await (const [ev, d] of sse(res)) {
       if (ev === "token") { text += d.text; body.nodeValue = text; }
-      else if (ev === "tool") chip(bot, "🔎 " + d.name, "tool");
+      // Text written before a tool call is not part of the answer: keep it out of history.
+      else if (ev === "tool") { text = ""; body.nodeValue = ""; chip(bot, "🔎 " + d.name, "tool"); }
       else if (ev === "source") chip(bot, `${d.title} · #${d.story_id}`);
       else if (ev === "error") { bot.classList.add("err"); body.nodeValue = text + "\n" + d.message; }
       log.scrollTop = log.scrollHeight;

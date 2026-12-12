@@ -1,35 +1,55 @@
-"""Genre classification with the LoRA adapter, output constrained to the genre list."""
+"""Genre classification with the LoRA adapter.
+
+The prompt, label list and truncation come from the `classifier_config.json` saved next to
+the adapter at training time; serving anything else costs accuracy. The output is
+constrained to the label list with a GBNF grammar.
+"""
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
-from ..config import Settings
 from ..llm import LLMClient
-from ..prompts import render
 
 
-def load_genres(path: Path) -> list[str]:
-    return json.loads(path.read_text(encoding="utf-8"))
+@dataclass(frozen=True, slots=True)
+class ClassifierConfig:
+    system_prompt: str
+    user_template: str
+    max_story_tokens: int
+    genres: list[str]
+
+
+@dataclass(frozen=True, slots=True)
+class Prediction:
+    genre: str
+    confidence: float  # product of the generated tokens' probabilities
+
+
+def load_classifier_config(path: Path) -> ClassifierConfig:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return ClassifierConfig(**{k: data[k] for k in ClassifierConfig.__dataclass_fields__})
+
+
+def grammar(labels: list[str]) -> str:
+    """GBNF that accepts exactly one of the labels."""
+    return "root ::= " + " | ".join(json.dumps(label) for label in labels)
 
 
 class ClassifyService:
-    def __init__(self, llm: LLMClient, genres: list[str], settings: Settings) -> None:
-        self._llm, self._genres, self._s = llm, genres, settings
-        self._schema = {
-            "type": "object",
-            "properties": {"genre": {"type": "string", "enum": genres}},
-            "required": ["genre"],
-        }
+    def __init__(self, llm: LLMClient, config: ClassifierConfig) -> None:
+        self._llm, self._config = llm, config
+        self._grammar = grammar(config.genres)
 
-    async def classify(self, story: str) -> str:
+    async def classify(self, story: str) -> Prediction:
+        story = await self._llm.truncate(story, self._config.max_story_tokens)
         messages = [
-            {"role": "system", "content": render("classify_system")},
-            {
-                "role": "user",
-                "content": render("classify_user", story=story[: self._s.classify_max_story_chars]),
-            },
+            {"role": "system", "content": self._config.system_prompt},
+            {"role": "user", "content": self._config.user_template.format(story=story)},
         ]
-        raw = await self._llm.complete(
-            messages, adapter="classifier", json_schema=self._schema, max_tokens=24
+        label, confidence = await self._llm.complete(
+            messages, adapter="classifier", grammar=self._grammar, max_tokens=24
         )
-        return json.loads(raw)["genre"]
+        if label not in self._config.genres:
+            raise RuntimeError(f"the model returned an unknown genre: {label!r}")
+        return Prediction(label, confidence)

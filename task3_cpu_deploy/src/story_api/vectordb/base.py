@@ -15,6 +15,20 @@ class Chunk:
     genre: str
     chunk_idx: int
     text: str
+    section: str = ""  # chapter heading
+
+
+def join_chunks(chunks: dict[int, Chunk]) -> str:
+    """The texts in story order, with a chapter heading wherever the chapter changes."""
+    lines: list[str] = []
+    section = ""
+    for _, chunk in sorted(chunks.items()):
+        if chunk.section != section:
+            section = chunk.section
+            if section:
+                lines.append(section)
+        lines.append(chunk.text)
+    return "\n".join(lines)
 
 
 class VectorStore(Protocol):
@@ -36,6 +50,10 @@ class VectorStore(Protocol):
 
     async def search(self, query: str, limit: int) -> list[Chunk]:
         """Top `limit` chunks for a free-text query."""
+        ...
+
+    async def healthy(self) -> bool:
+        """True if the collection exists and holds chunks."""
         ...
 
     async def close(self) -> None: ...

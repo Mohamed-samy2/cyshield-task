@@ -3,7 +3,7 @@
 import difflib
 from typing import Any
 
-from ..vectordb import Chunk, VectorStore, normalize
+from ..vectordb import Chunk, VectorStore, join_chunks, normalize
 from .base import Tool, ToolResult
 
 TOP_K = 5
@@ -20,7 +20,7 @@ def _header(chunk: Chunk) -> str:
 
 
 def _full_story(chunks: list[Chunk]) -> str:
-    return "\n".join([_header(chunks[0]), *(c.text for c in chunks)])
+    return f"{_header(chunks[0])}\n{join_chunks({c.chunk_idx: c for c in chunks})}"
 
 
 class _StoreTool(Tool):

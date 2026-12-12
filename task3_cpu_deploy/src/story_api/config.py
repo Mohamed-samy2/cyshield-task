@@ -17,20 +17,21 @@ class Settings(BaseSettings):
     llm_temperature: float = Field(0.0, ge=0)
     llm_lora_id: int = 0
 
-    # Vector DB
+    # Vector DB and retrieval (the task 1 decisions, with a CPU-sized embedder)
     qdrant_url: str = "http://localhost:6333"
     qdrant_collection: str = "stories"
-    embedder_model: str = "BAAI/bge-base-en-v1.5"
-    query_prefix: str = ""
+    # llama.cpp servers for the embedder and the reranker
+    embedder_url: str = "http://localhost:8081"
+    reranker_url: str = "http://localhost:8082"
+    query_prefix: str = "Represent this sentence for searching relevant passages: "
 
     # Chat behaviour
     max_tool_rounds: int = Field(3, ge=0)
-    tool_budget_chars: int = Field(16_000, gt=0)
+    tool_budget_chars: int = Field(8_000, gt=0)
     max_history_chars: int = Field(6_000, gt=0)
 
-    # Classifier
-    genres_file: Path = Path("data/genres.json")
-    classify_max_story_chars: int = Field(6_000, gt=0)
+    # Classifier: prompts, labels and truncation exactly as the adapter was trained
+    classifier_config: Path = Path("../models/adapter/genre-lora/classifier_config.json")
 
 
 @lru_cache

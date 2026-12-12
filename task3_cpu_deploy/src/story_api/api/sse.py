@@ -1,10 +1,14 @@
 """Server-Sent Events framing. Event names the client can listen for:
 
-tool    {"name", "arguments"}   a tool is being run
+tool    {"name", "arguments"}   a tool is being run; tokens received before it are not part of
+                                the answer, so the client drops them
 token   {"text"}                a piece of the answer
 source  {"story_id", "title"}   a story the answer used
 done    {"sources": [...]}      end of stream
 error   {"message"}             the stream failed
+
+The chat is stateless. The history a client sends back holds only each question and its final
+answer: no tool calls, no tool results, no text written before a tool call.
 """
 
 import json

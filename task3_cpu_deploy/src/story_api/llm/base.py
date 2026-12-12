@@ -41,6 +41,7 @@ class LLMClient(Protocol):
         messages: list[Message],
         *,
         tools: list[dict[str, Any]] | None = None,
+        require_tool: bool = False,
         adapter: Adapter = "base",
     ) -> AsyncIterator[StreamEvent]: ...
 
@@ -49,8 +50,16 @@ class LLMClient(Protocol):
         messages: list[Message],
         *,
         adapter: Adapter = "base",
-        json_schema: dict[str, Any] | None = None,
+        grammar: str | None = None,
         max_tokens: int | None = None,
-    ) -> str: ...
+    ) -> tuple[str, float]:
+        """The reply and the product of its token probabilities."""
+        ...
+
+    async def truncate(self, text: str, max_tokens: int) -> str:
+        """The text, cut to its first `max_tokens` tokens."""
+        ...
+
+    async def healthy(self) -> bool: ...
 
     async def close(self) -> None: ...

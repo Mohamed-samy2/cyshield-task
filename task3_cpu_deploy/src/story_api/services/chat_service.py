@@ -37,6 +37,7 @@ class ChatService:
         return kept
 
     async def ask(self, question: str, history: list[Message]) -> AsyncIterator[ChatEvent]:
+        # A first question is always looked up, so it is never answered from memory.
         messages = [self._system(), *self._trim(history), {"role": "user", "content": question}]
         sources: dict[int, str] = {}
         budget = self._s.tool_budget_chars
@@ -46,7 +47,9 @@ class ChatService:
             allow_tools = round_no < self._s.max_tool_rounds
             done: Completed | None = None
             async for event in self._llm.stream(
-                messages, tools=self._tools.specs() if allow_tools else None
+                messages,
+                tools=self._tools.specs() if allow_tools else None,
+                require_tool=allow_tools and round_no == 0 and not history,
             ):
                 if isinstance(event, TextDelta):
                     yield Token(event.text)

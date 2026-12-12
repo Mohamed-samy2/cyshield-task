@@ -18,9 +18,15 @@ class FakeLLM:
         self.round = 0
 
     async def stream(
-        self, messages: Any, *, tools: Any = None, adapter: str = "base"
+        self,
+        messages: Any,
+        *,
+        tools: Any = None,
+        require_tool: bool = False,
+        adapter: str = "base",
     ) -> AsyncIterator[Any]:
         self.round += 1
+        assert require_tool == (self.round == 1)
         if self.round == 1:
             yield Completed("", (ToolCall("1", "echo", '{"x": 1}'),))
         else:

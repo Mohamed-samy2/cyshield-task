@@ -19,3 +19,4 @@ class ClassifyRequest(BaseModel):
 
 class ClassifyResponse(BaseModel):
     genre: str
+    confidence: float

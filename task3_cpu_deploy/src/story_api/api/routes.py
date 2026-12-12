@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
 
 from ..services.chat_service import ChatService
@@ -13,8 +13,13 @@ router = APIRouter()
 
 
 @router.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+async def health(request: Request, response: Response) -> dict[str, str | bool]:
+    """200 only if both the LLM server and the story collection answer."""
+    llm = await request.app.state.llm.healthy()
+    qdrant = await request.app.state.store.healthy()
+    if not (llm and qdrant):
+        response.status_code = 503
+    return {"status": "ok" if llm and qdrant else "degraded", "llm": llm, "qdrant": qdrant}
 
 
 @router.post("/chat", response_class=StreamingResponse)
@@ -30,4 +35,5 @@ async def chat(
 async def classify(
     body: ClassifyRequest, service: Annotated[ClassifyService, Depends(classify_service)]
 ) -> ClassifyResponse:
-    return ClassifyResponse(genre=await service.classify(body.story))
+    prediction = await service.classify(body.story)
+    return ClassifyResponse(genre=prediction.genre, confidence=prediction.confidence)

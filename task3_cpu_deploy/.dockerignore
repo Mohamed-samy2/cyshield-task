@@ -6,3 +6,4 @@ __pycache__
 bench
 docs
 tests
+.env.*

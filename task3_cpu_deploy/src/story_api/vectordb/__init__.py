@@ -1,13 +1,15 @@
 """Vector DB factory: the only place that knows which implementation is used."""
 
 from ..config import Settings
-from .base import Chunk, VectorStore, normalize
-from .embedder import FastEmbedder
+from .base import Chunk, VectorStore, join_chunks, normalize
+from .embedder import LlamaEmbedder
 from .qdrant_store import QdrantStore
+from .reranker import LlamaReranker
 
-__all__ = ["Chunk", "VectorStore", "build_store", "normalize"]
+__all__ = ["Chunk", "VectorStore", "build_store", "join_chunks", "normalize"]
 
 
 def build_store(settings: Settings) -> VectorStore:
-    embedder = FastEmbedder(settings.embedder_model, settings.query_prefix)
-    return QdrantStore(settings.qdrant_url, settings.qdrant_collection, embedder)
+    embedder = LlamaEmbedder(settings.embedder_url, settings.query_prefix)
+    reranker = LlamaReranker(settings.reranker_url)
+    return QdrantStore(settings.qdrant_url, settings.qdrant_collection, embedder, reranker)

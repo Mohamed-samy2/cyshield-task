@@ -233,3 +233,4 @@ data/processed/*
 target/
 .venv/
 .env
+.env.backup*

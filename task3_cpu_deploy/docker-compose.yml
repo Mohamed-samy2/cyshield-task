@@ -1,42 +1,85 @@
 # Task 3 stack (CPU only). Run from task3_cpu_deploy/:
-#   cp .env.example .env && docker compose up -d --build
-# Put the GGUF files in ../models and the genre list in ../data/processed/genres.json.
+#   cp .env.example .env
+#   export/convert_lora.sh                                   # once: adapter -> GGUF
+#   docker compose --profile tools run --rm ingest           # once: build the collection
+#   docker compose up -d
 name: story-task3
+
+# oom_score_adj: if the host runs out of memory these containers are killed first.
+x-limits: &limits
+  restart: unless-stopped
+  oom_score_adj: 500
+
+x-small-model: &small-model
+  image: ghcr.io/ggml-org/llama.cpp:server@sha256:${LLAMA_IMAGE_DIGEST}
+  environment:
+    LLAMA_CACHE: /cache
+  volumes:
+    - llama-cache:/cache
+  healthcheck:
+    test: ["CMD", "curl", "-f", "http://127.0.0.1:8080/health"]
+    interval: 10s
+    timeout: 5s
+    retries: 30
+    start_period: 600s # the first start downloads the model
+
+x-api: &api
+  user: "${APP_UID:-1000}:${APP_GID:-1000}" # owner of models/hf
 
 services:
   llama:
-    image: ghcr.io/ggml-org/llama.cpp:server
-    restart: unless-stopped
+    <<: *limits
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:${LLAMA_IMAGE_DIGEST}
     volumes:
-      - ../models:/models:ro
-    # --mlock pins the model in RAM (no swapping); it needs permission to lock memory.
+      - ../models/gguf:/models:ro
+    # Only needed for LLAMA_LOAD_MODE=mmap+mlock (pins the model in RAM).
     cap_add: [IPC_LOCK]
     ulimits:
       memlock: -1
-    # All settings come from .env. -c is shared by --parallel slots (per-request context = c / parallel).
+    mem_limit: ${LLAMA_MEM_LIMIT:-4g}
+    memswap_limit: ${LLAMA_MEM_LIMIT:-4g}
+    # -c is one KV cache shared by the --parallel slots (--kv-unified).
     command: >
       -m /models/${LLAMA_MODEL_FILE}
       --lora /models/${LLAMA_LORA_FILE} --lora-init-without-apply
       --alias ${LLM_MODEL}
-      -c ${LLAMA_CTX} --parallel ${LLAMA_PARALLEL} -t ${LLAMA_THREADS}
+      -c ${LLAMA_CTX} --parallel ${LLAMA_PARALLEL} --kv-unified -t ${LLAMA_THREADS}
       --jinja --flash-attn on
       --cache-type-k ${LLAMA_KV_TYPE_K} --cache-type-v ${LLAMA_KV_TYPE_V}
-      --mlock
+      --load-mode ${LLAMA_LOAD_MODE} --no-repack
+      --cache-ram ${LLAMA_CACHE_RAM_MB} --ctx-checkpoints 2
       --host 0.0.0.0 --port 8080
     healthcheck:
       test: ["CMD", "curl", "-f", "http://127.0.0.1:8080/health"]
       interval: 10s
       timeout: 5s
-      retries: 30
-      start_period: 20s
+      retries: 60
+      start_period: 30s
+
+  # bge-small and the Granite reranker, GGUF, downloaded on first start into llama-cache.
+  embed:
+    <<: [*limits, *small-model]
+    command: >
+      -hf ${EMBED_GGUF} --embeddings --pooling cls -c 512 -b 512 -ub 512 -t ${CPU_THREADS}
+      --host 0.0.0.0 --port 8080
+    mem_limit: 512m
+
+  rerank:
+    <<: [*limits, *small-model]
+    command: >
+      -hf ${RERANK_GGUF} --reranking -c 1024 -b 1024 -ub 1024 -t ${CPU_THREADS}
+      --host 0.0.0.0 --port 8080
+    mem_limit: 1g
 
   qdrant:
+    <<: *limits
     image: qdrant/qdrant:v1.20.2
-    restart: unless-stopped
     ports:
-      - "127.0.0.1:6333:6333" # no authentication: localhost only
+      # Not 6333 (task 1's Qdrant). No authentication: localhost only.
+      - "127.0.0.1:${QDRANT_HOST_PORT:-6335}:6333"
     volumes:
-      - ../data/qdrant:/qdrant/storage
+      - qdrant-data:/qdrant/storage
+    mem_limit: 768m
     healthcheck:
       test:
         - CMD
@@ -45,24 +88,60 @@ services:
         - "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   api:
+    <<: [*limits, *api]
     build: .
-    restart: unless-stopped
+    image: story-task3-api
     env_file: .env
     environment:
-      GENRES_FILE: /app/data/genres.json
+      CLASSIFIER_CONFIG: /app/classifier_config.json
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${API_HOST_PORT:-8000}:8000" # no authentication: localhost only
     volumes:
-      - ../data/processed/genres.json:/app/data/genres.json:ro
-      - fastembed-cache:/cache/fastembed
+      - ../models/adapter/genre-lora/classifier_config.json:/app/classifier_config.json:ro
+    mem_limit: 2g
+    memswap_limit: 2g
     depends_on:
       llama:
+        condition: service_healthy
+      embed:
+        condition: service_healthy
+      rerank:
         condition: service_healthy
       qdrant:
         condition: service_healthy
 
+  # One-off jobs: ingestion (task1's chunking and store) and retrieval metrics.
+  ingest:
+    <<: *api
+    build:
+      context: .
+      args:
+        GROUPS: --group ingest
+    image: story-task3-ingest
+    profiles: [tools]
+    env_file: .env
+    environment:
+      COLLECTION: ${QDRANT_COLLECTION}
+      CHUNK_STRATEGY: section
+      CLASSIFIER_CONFIG: /dev/null
+    volumes:
+      - ../models/hf:/models/hf
+      - ../task1_chatbot/eval:/eval:ro
+      - ./export:/export:ro
+      - ./bench:/bench
+    command: python /export/ingest.py
+    oom_score_adj: 500
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      embed:
+        condition: service_healthy
+      rerank:
+        condition: service_healthy
+
 volumes:
-  fastembed-cache:
+  qdrant-data:
+  llama-cache:
