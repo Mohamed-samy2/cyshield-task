@@ -4,6 +4,10 @@ import os
 
 EMBEDDER_REPO = os.getenv("EMBEDDER_REPO") or "IEITYuan/Yuan-embedding-2.0-en"
 QUERY_PREFIX = os.getenv("QUERY_PREFIX", "")  # for models that need one but do not declare it
+# Some repos ship their own Python code, which runs when the model loads. Off by default: read
+# the code first, then set this and pin EMBEDDER_REVISION to the commit you read.
+TRUST_REMOTE_CODE = os.getenv("TRUST_REMOTE_CODE") == "1"
+EMBEDDER_REVISION = os.getenv("EMBEDDER_REVISION") or None
 QDRANT_URL = os.getenv("QDRANT_URL") or "http://localhost:6333"
 COLLECTION = os.getenv("QDRANT_COLLECTION") or "stories"
 BM25_MODEL = "qdrant/bm25"
