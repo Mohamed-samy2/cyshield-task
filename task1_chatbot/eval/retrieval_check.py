@@ -29,14 +29,14 @@ KS = (1, 3, 5, 10)
 # larger than max(KS) to still leave that many distinct stories.
 CHUNK_POOL = 50
 EVAL_DIR = Path(__file__).parent
-TEST_SET = EVAL_DIR / "test_set.jsonl"
+TEST_SET = EVAL_DIR / "test_set.json"
 RESULTS_DIR = EVAL_DIR / "results"
 
 
 def test_set_queries(path: Path = TEST_SET) -> list[dict]:
     """The test set questions that name at least one story to be found. The others
     (all genre and most unanswerable ones) cannot be scored for retrieval."""
-    rows = [json.loads(line) for line in path.read_text().splitlines() if line]
+    rows = json.loads(path.read_text(encoding="utf-8"))
     return [
         {"type": r["type"], "query": r["question"], "story_ids": r["gold_story_ids"]}
         for r in rows

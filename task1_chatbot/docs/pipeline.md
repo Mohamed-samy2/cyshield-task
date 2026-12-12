@@ -70,7 +70,7 @@ The retrieval code is in both notebooks and, split by role (`chunking.py`, `embe
 
 ## Evaluate retrieval
 
-The last notebook cell runs it and writes `/kaggle/working/<model name>.csv`; the test set is scored if an attached input contains `test_set.jsonl`. To run it locally, start Qdrant with Docker Compose; the collection must already be loaded:
+The last notebook cell runs it and writes `/kaggle/working/<model name>.csv`; the test set is scored if an attached input contains `test_set.json`. To run it locally, start Qdrant with Docker Compose; the collection must already be loaded:
 
 ```bash
 docker compose up -d --wait
@@ -92,7 +92,7 @@ Results are given for `dense`, `bm25` and `hybrid`, per question type and for ea
 
 | Question set | Source | Use |
 |---|---|---|
-| `test_set` (113 of 121) | `eval/test_set.jsonl`; questions with no expected story (all genre, most unanswerable) are skipped | Main benchmark |
+| `test_set` (194 of 209) | `eval/test_set.json`; questions with no expected story (all genre, most unanswerable) are skipped | Main benchmark |
 | `copied_sentences` (200) | Generated from story text with a fixed seed | Sanity check only; favors keyword search |
 
 This measures retrieval only, not the quality of chatbot answers.

@@ -8,7 +8,7 @@ Ingestion and LLM inference run as Kaggle notebooks. This folder also holds the 
 
 Each notebook is self-contained and needs no Python file from this repository. For both, choose a **GPU T4** accelerator and turn **Internet** on.
 
-1. Import [ingestion_pipeline.ipynb](notebooks/ingestion_pipeline.ipynb). To score the test set, upload `eval/test_set.jsonl` as a Kaggle dataset and attach it. Use **Save Version → Save & Run All**. The output holds `snapshots/` and `<model name>.csv`.
+1. Import [ingestion_pipeline.ipynb](notebooks/ingestion_pipeline.ipynb). To score the test set, upload `eval/test_set.json` as a Kaggle dataset and attach it. Use **Save Version → Save & Run All**. The output holds `snapshots/` and `<model name>.csv`.
 2. Import [llm_inference.ipynb](notebooks/llm_inference.ipynb), attach the first notebook's output with **Add Input**, and run all cells. It starts vLLM, restores the snapshot and chats over the stories.
 
 To change the embedding model, set `EMBEDDER_REPO` in both notebooks and run ingestion again.
@@ -25,7 +25,7 @@ To change the embedding model, set `EMBEDDER_REPO` in both notebooks and run ing
 | `eval/rerank.py` | The reranker |
 | `eval/upsert.py` | Script: dataset -> chunks -> embeddings -> Qdrant |
 | `eval/retrieval_check.py` | Script: scores retrieval into `eval/results/` |
-| `eval/test_set.jsonl` | Questions with their expected stories |
+| `eval/test_set.json` | Questions with their expected stories |
 | `eval/results/` | One CSV per model, chunking and reranker (`bge-base.csv` is from an older, smaller test set) |
 | `docker-compose.yml` | Local Qdrant |
 | `notebooks/` | The two pipelines and data exploration |
@@ -43,10 +43,50 @@ Three embedding models, four chunking strategies and one reranker, scored on the
 | Reranker | `Qwen/Qwen3-Reranker-0.6B` on the top 10, 20 or 50 hybrid chunks |
 | Search modes | `dense` (cosine), `bm25`, `hybrid` (both, fused with RRF), `hybrid+rerank` |
 | Hardware | RTX 2060 (6 GB), local Qdrant |
-| `test_set` | 113 scorable questions of 121 in `eval/test_set.jsonl`: 57 plot, 37 detail, 12 theme, 3 title, 3 id, 1 unanswerable |
+| `test_set` | 209 questions in `eval/test_set.json`, 194 of them scorable. The wider comparison further down used only the first 121 (113 scorable) |
 | `copied_sentences` | 200 sentences copied from stories: a sanity check that favours keyword search |
 
 Chunks are merged into stories before scoring. A story is relevant if it is one of the question's expected stories. Latency is per query and includes query embedding, search and reranking.
+
+### Full test set: 194 scorable questions (the latest results)
+
+`eval/test_set.json` has 209 questions, of which 194 name at least one story to find. Only the recommended setup was re-run on it: `merge` chunking, with the reranker on the top 10 hybrid chunks, for bge-large and, for comparison, Yuan 2.0. CSVs: `eval/results/q209/`.
+
+| model | mode | hit@1 | hit@3 | hit@5 | hit@10 | recall@10 | nDCG@10 | MRR@10 | mean ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| bge-large | dense | 0.794 | 0.918 | 0.938 | 0.964 | 0.960 | 0.882 | 0.860 | 41 | 71 |
+| bge-large | bm25 | 0.820 | 0.881 | 0.907 | 0.938 | 0.933 | 0.872 | 0.859 | 4 | 5 |
+| bge-large | hybrid | 0.887 | 0.933 | 0.954 | 0.969 | 0.966 | 0.924 | 0.915 | 32 | 51 |
+| bge-large | hybrid+rerank | 0.928 | 0.964 | 0.969 | 0.969 | 0.966 | 0.948 | 0.945 | 311 | 358 |
+| Yuan 2.0 | dense | 0.794 | 0.871 | 0.902 | 0.938 | 0.926 | 0.855 | 0.841 | 100 | 172 |
+| Yuan 2.0 | bm25 | 0.820 | 0.881 | 0.907 | 0.933 | 0.928 | 0.870 | 0.858 | 4 | 5 |
+| Yuan 2.0 | hybrid | 0.861 | 0.943 | 0.954 | 0.969 | 0.965 | 0.915 | 0.903 | 92 | 164 |
+| Yuan 2.0 | hybrid+rerank | 0.923 | 0.954 | 0.954 | 0.969 | 0.965 | 0.942 | 0.939 | 400 | 534 |
+
+By question type, hit@1 / nDCG@10:
+
+| type | questions | bge hybrid | bge + rerank | Yuan hybrid | Yuan + rerank |
+|---|---|---|---|---|---|
+| plot | 57 | 0.877 / 0.935 | 0.947 / 0.970 | 0.754 / 0.882 | 0.930 / 0.963 |
+| detail | 37 | 0.919 / 0.960 | 0.946 / 0.980 | 0.892 / 0.954 | 0.946 / 0.973 |
+| middle | 27 | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 |
+| end | 26 | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 |
+| theme | 12 | 0.750 / 0.874 | 0.833 / 0.911 | 0.750 / 0.872 | 0.833 / 0.903 |
+| typo | 10 | 0.500 / 0.636 | 0.800 / 0.800 | 0.800 / 0.830 | 0.800 / 0.830 |
+| multi | 10 | 1.000 / 0.929 | 1.000 / 0.936 | 1.000 / 0.909 | 1.000 / 0.913 |
+| unanswerable | 9 | 0.889 / 0.928 | 0.778 / 0.903 | 0.889 / 0.889 | 0.778 / 0.848 |
+| title | 3 | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 |
+| id | 3 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 | 0.000 / 0.000 |
+
+- **bge-large and Yuan are tied with the reranker** (nDCG@10 within 0.006, about one question). bge-large is the faster of the two, so the recommendation stands.
+- **Reranking still helps:** hit@1 rises by about 0.04 to 0.06 over hybrid for both models.
+- **`middle` and `end` score 1.000 everywhere.** Scoring is per story, and these questions name characters or places that identify the story, so where the answer sits makes no difference to finding it. They would matter for scoring the chatbot's answers or passage-level retrieval.
+- **`typo` is the weak type for bge-large in hybrid** (hit@1 0.500); the reranker lifts it to 0.800, the same as Yuan.
+- **`multi`:** every setup puts a correct story first; recall@10 is below 1 because some of the other correct stories are missed.
+- **`unanswerable`** here means the story exists but the fact does not. These scores only show the story was found, not that the chatbot declines. The reranker lowers hit@1 on them by one question.
+- **`id`** still scores 0: it needs a direct lookup.
+
+The sections below are the wider comparison (more models, chunkings and rerank depths), measured on the first 121 questions. Their numbers are not comparable with the table above.
 
 ### Chunking strategies
 
@@ -210,8 +250,8 @@ Copied sentences:
 
 ### Limits
 
-- **Small test set:** 113 questions. The 95% interval on a hit rate near 0.95 is about +/-4 points.
-- **Question quality:** 61 of the questions (`q061` to `q121`) were written by an AI assistant from story excerpts and have not been reviewed by a person. Many stories are similar, so some questions may fit more than one story.
+- **Small test set:** 194 scorable questions (113 for the wider comparison). The 95% interval on a hit rate near 0.95 is about +/-4 points.
+- **Question quality:** 149 of the 209 questions (`q061` onwards) were written by an AI assistant and then reviewed by the project author. Many stories are similar, so some questions may fit more than one story.
 - **Retrieval only:** the quality of chatbot answers is not measured.
 - **Latency** is from one laptop GPU, one query at a time.
 - **Not tried:** semantic chunking, sentence-window retrieval, parent-child chunking.
