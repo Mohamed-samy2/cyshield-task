@@ -15,8 +15,8 @@ flowchart LR
         E --> F
     end
     subgraph Retrieval["Retrieval (per question)"]
-        Q[Question] --> QD[Dense top 100]
-        Q --> QS[BM25 top 100]
+        Q[Question] --> QD[Dense top 25]
+        Q --> QS[BM25 top 25]
         QD --> R[Reciprocal Rank Fusion]
         QS --> R
         R --> G[Top K chunks]
@@ -62,7 +62,7 @@ A full story is rebuilt by joining its chunks in `chunk_idx` order with newlines
 ## Retrieval
 
 1. Embed the question with the model's query prompt, if it declares one (`QUERY_PREFIX` overrides it).
-2. Fetch the top 100 chunks by dense similarity and the top 100 by BM25.
+2. Fetch the top 25 chunks by dense similarity and the top 25 by BM25.
 3. Fuse both lists with Reciprocal Rank Fusion.
 4. Rerank the best 10 with the Granite reranker and keep the top 5.
 5. Give the top 3 the previous and next chunk of their story; overlapping passages are merged.

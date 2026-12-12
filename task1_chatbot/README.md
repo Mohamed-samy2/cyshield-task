@@ -42,7 +42,9 @@ To change the embedding model, set `EMBEDDER_REPO` in both notebooks and run ing
 | Reranker | `ibm-granite/granite-embedding-reranker-english-r2` on the top 10 hybrid chunks | Chosen on retrieval scores; **still to be tested with the LLM** |
 | Context | The top 5 chunks; the top 3 also get the previous and next chunk | Done |
 
-A search: embed the question, take the top 100 chunks by meaning and the top 100 by BM25, fuse them (RRF), rerank the best 10, keep 5, then add the neighbours of the top 3.
+A search: embed the question, take the top 25 chunks by meaning and the top 25 by BM25, fuse them (RRF), rerank the best 10, keep 5, then add the neighbours of the top 3.
+
+The tables below were measured with 100 candidates from each method. Lowering it to 25 gave the same hit@1, hit@5 and hit@10 with the reranker on `section` (nDCG@10 .954 instead of .955).
 
 ### Text processing
 
