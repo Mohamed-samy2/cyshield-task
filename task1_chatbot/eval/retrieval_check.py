@@ -2,7 +2,7 @@
 recall@k, precision@k, nDCG@k, MRR, query latency and index size.
 
 Uses the pipeline files in this folder (`store.py`, `embedding.py`) and writes the scores to
-eval/<model name>.csv. Needs a running Qdrant that holds the ingested collection.
+eval/results/<model name>__<chunking>.csv. Needs a running Qdrant with the collection loaded.
 
 Usage (from task1_chatbot):
   uv run --group eval --env-file .env python eval/retrieval_check.py
@@ -19,10 +19,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from config import EMBEDDER_REPO, model_name
+from config import CHUNK_LABEL, EMBEDDER_REPO, RERANK_CANDIDATES, RERANKER_REPO, model_name
 from dataset import load_dataset
 from embedding import Embedder
-from store import MODES, Store
+from store import Store
 
 KS = (1, 3, 5, 10)
 # Chunks fetched per query. Neighbouring chunks of one story are merged, so this is
@@ -30,6 +30,7 @@ KS = (1, 3, 5, 10)
 CHUNK_POOL = 50
 EVAL_DIR = Path(__file__).parent
 TEST_SET = EVAL_DIR / "test_set.jsonl"
+RESULTS_DIR = EVAL_DIR / "results"
 
 
 def test_set_queries(path: Path = TEST_SET) -> list[dict]:
@@ -102,7 +103,7 @@ def evaluate(store: Store, name: str, queries: list[dict]) -> list[dict]:
     counted. The index columns describe the whole collection, not the mode."""
     index = store.index_info()
     rows = []
-    for mode in MODES:
+    for mode in store.modes:
         top_stories(store, queries[0]["query"], mode)
         results: dict[str, list] = {"all": []}
         for q in queries:
@@ -121,8 +122,10 @@ def print_table(rows: list[dict]) -> None:
     print(pd.DataFrame(rows).to_string(index=False))
 
 
-def write_csv(rows: list[dict], model: str, folder: Path = EVAL_DIR) -> Path:
-    path = folder / f"{model_name(model)}.csv"
+def write_csv(rows: list[dict], model: str, folder: Path = RESULTS_DIR) -> Path:
+    rerank = f"__{model_name(RERANKER_REPO)}-top{RERANK_CANDIDATES}" if RERANKER_REPO else ""
+    path = folder / f"{model_name(model)}__{CHUNK_LABEL}{rerank}.csv"
+    folder.mkdir(exist_ok=True)
     with path.open("w", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=["model", *rows[0]])
         writer.writeheader()
@@ -147,7 +150,12 @@ def run(store: Store, df: pd.DataFrame, model: str = EMBEDDER_REPO) -> Path:
 
 
 def main() -> None:
-    run(Store(Embedder()), load_dataset())
+    reranker = None
+    if RERANKER_REPO:
+        from rerank import Reranker
+
+        reranker = Reranker()
+    run(Store(Embedder(), reranker=reranker), load_dataset())
 
 
 if __name__ == "__main__":

@@ -16,7 +16,11 @@ dependencies = [
 
 [dependency-groups]
 # Running eval/retrieval_check.py on this machine (installs torch). Kaggle does not need it.
-eval = ["sentence-transformers>=5.0", "torch"]
+eval = [
+    "langchain-text-splitters>=1.2.0",
+    "sentence-transformers>=5.0",
+    "torch",
+]
 dev = [
   "ruff>=0.7",
   "jupyterlab>=4.2",

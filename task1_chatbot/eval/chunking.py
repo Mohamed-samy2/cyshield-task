@@ -5,7 +5,13 @@ from collections.abc import Callable
 
 import pandas as pd
 
-from config import MIN_CHUNK_TOKENS
+from config import (
+    CHUNK_CHARS,
+    CHUNK_OVERLAP,
+    CHUNK_STRATEGY,
+    LINES_PER_CHUNK,
+    MIN_CHUNK_TOKENS,
+)
 
 
 def normalize(text: str) -> str:
@@ -13,12 +19,12 @@ def normalize(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
-def chunk_story(
+def merge_lines(
     story: str, count_tokens: Callable[[str], int], min_tokens: int = MIN_CHUNK_TOKENS
 ) -> list[str]:
-    """Splits on newlines. Short lines (headings, verse, "The End") are joined until a
-    chunk has at least `min_tokens` tokens; a short remainder joins the previous chunk.
-    No overlap."""
+    """Strategy "merge". Splits on newlines. Short lines (headings, verse, "The End") are
+    joined until a chunk has at least `min_tokens` tokens; a short remainder joins the
+    previous chunk. No overlap."""
     chunks, pending = [], []
     for line in (raw.strip() for raw in story.split("\n")):
         if not line:
@@ -35,6 +41,34 @@ def chunk_story(
         else:
             chunks.append(rest)
     return chunks
+
+
+def group_lines(story: str, n: int = LINES_PER_CHUNK) -> list[str]:
+    """Strategy "group". Splits on newlines, drops empty lines and joins every `n`
+    consecutive lines into one chunk (the last chunk of a story may hold fewer)."""
+    lines = [line.strip() for line in story.split("\n") if line.strip()]
+    return ["\n".join(lines[i : i + n]) for i in range(0, len(lines), n)]
+
+
+def recursive_split(story: str) -> list[str]:
+    """Strategy "recursive". Tries to split on blank lines, then newlines, then spaces,
+    then characters, keeping pieces up to CHUNK_CHARS long with CHUNK_OVERLAP shared
+    between neighbours."""
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+    splitter = RecursiveCharacterTextSplitter(chunk_size=CHUNK_CHARS, chunk_overlap=CHUNK_OVERLAP)
+    return splitter.split_text(story)
+
+
+def chunk_story(story: str, count_tokens: Callable[[str], int]) -> list[str]:
+    """The chunks of one story, using the strategy set in CHUNK_STRATEGY."""
+    if CHUNK_STRATEGY == "merge":
+        return merge_lines(story, count_tokens)
+    if CHUNK_STRATEGY == "group":
+        return group_lines(story)
+    if CHUNK_STRATEGY == "recursive":
+        return recursive_split(story)
+    raise ValueError(f"unknown CHUNK_STRATEGY: {CHUNK_STRATEGY}")
 
 
 def embedding_text(row: dict) -> str:

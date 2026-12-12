@@ -17,17 +17,222 @@ To change the embedding model, set `EMBEDDER_REPO` in both notebooks and run ing
 
 | Path | Content |
 |---|---|
-| `eval/config.py` | Model, Qdrant, chunk-size and dataset settings |
+| `eval/config.py` | Settings: model, Qdrant, chunking, reranker, dataset |
 | `eval/dataset.py` | Loads the stories |
-| `eval/chunking.py` | Splits stories into chunks (change the chunking strategy here) |
+| `eval/chunking.py` | Chunking strategies (add a new one here) |
 | `eval/embedding.py` | The embedding model |
-| `eval/store.py` | Qdrant collection, writing, and search (add reranking in `Store.rank`) |
+| `eval/store.py` | Qdrant collection, writing and search, including the rerank mode |
+| `eval/rerank.py` | The reranker |
 | `eval/upsert.py` | Script: dataset -> chunks -> embeddings -> Qdrant |
-| `eval/retrieval_check.py` | Retrieval scores -> `eval/<model name>.csv` |
+| `eval/retrieval_check.py` | Script: scores retrieval into `eval/results/` |
 | `eval/test_set.jsonl` | Questions with their expected stories |
+| `eval/results/` | One CSV per model, chunking and reranker (`bge-base.csv` is from an older, smaller test set) |
 | `docker-compose.yml` | Local Qdrant |
 | `notebooks/` | The two pipelines and data exploration |
 | `docs/` | [Pipeline](docs/pipeline.md), [LLM inference](docs/llm_server.md), [chat behavior](docs/api.md) |
+
+## Retrieval comparison
+
+Three embedding models, four chunking strategies and one reranker, scored on the same 1,000 stories. Every number below comes from the CSV files in `eval/results/`.
+
+### Setup
+
+| | |
+|---|---|
+| Embedding models | `BAAI/bge-large-en-v1.5` (query prefix `Represent this sentence for searching relevant passages: `), `IEITYuan/Yuan-embedding-2.0-en`, `Qwen/Qwen3-Embedding-0.6B`; all 1024 dimensions |
+| Reranker | `Qwen/Qwen3-Reranker-0.6B` on the top 10, 20 or 50 hybrid chunks |
+| Search modes | `dense` (cosine), `bm25`, `hybrid` (both, fused with RRF), `hybrid+rerank` |
+| Hardware | RTX 2060 (6 GB), local Qdrant |
+| `test_set` | 113 scorable questions of 121 in `eval/test_set.jsonl`: 57 plot, 37 detail, 12 theme, 3 title, 3 id, 1 unanswerable |
+| `copied_sentences` | 200 sentences copied from stories: a sanity check that favours keyword search |
+
+Chunks are merged into stories before scoring. A story is relevant if it is one of the question's expected stories. Latency is per query and includes query embedding, search and reranking.
+
+### Chunking strategies
+
+| label | strategy | chunks | dense vectors (MB) |
+|---|---|---|---|
+| `merge` | Lines joined until a chunk has at least 30 tokens; no overlap | 18,262 | 75 |
+| `group3` | Every 3 non-empty lines | 7,032 | 29 |
+| `group2` | Every 2 non-empty lines | 10,273 | 42 |
+| `recursive500-100` | `RecursiveCharacterTextSplitter`, 500 characters, 100 overlap | 17,193 | 70 |
+
+Chunk counts are for bge-large; the other tokenizers give 18,251 for `merge`. The size column is points x 1024 x 4 bytes and leaves out BM25 vectors and payload.
+
+### Summary
+
+- **Hybrid beats dense and BM25 alone** on the test set.
+- **In hybrid mode the models and chunkings are close:** hit@5 is 0.93 to 0.96 and nDCG@10 0.87 to 0.91. One question is about 0.01.
+- **bge-large with `merge` is the best default:** the highest hybrid nDCG@10 and hit@1 (tied within 0.002 with Yuan `group3` on nDCG@10), at about a third of the latency of the other two models.
+- **Dense search prefers the smaller chunks** (`merge`, `recursive500-100`); **BM25 prefers `group3`.**
+- **Reranking is the largest single gain.** Top 10 gets nearly all of it for about 0.3 s per query.
+
+**Recommended:** bge-large, `merge`, hybrid, rerank top 10. Without a latency budget for reranking: the same without the reranker.
+
+### Test set: hybrid
+
+| model | chunking | hit@1 | hit@3 | hit@5 | hit@10 | nDCG@10 | MRR@10 | mean ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| bge-large | merge | 0.850 | 0.920 | 0.938 | 0.965 | 0.908 | 0.890 | 33 | 52 |
+| bge-large | group3 | 0.841 | 0.920 | 0.947 | 0.965 | 0.905 | 0.886 | 36 | 54 |
+| bge-large | group2 | 0.832 | 0.920 | 0.947 | 0.956 | 0.898 | 0.879 | 37 | 54 |
+| bge-large | recursive500-100 | 0.823 | 0.929 | 0.956 | 0.965 | 0.900 | 0.879 | 32 | 43 |
+| Yuan 2.0 | merge | 0.761 | 0.920 | 0.938 | 0.956 | 0.870 | 0.841 | 91 | 177 |
+| Yuan 2.0 | group3 | 0.841 | 0.938 | 0.956 | 0.956 | 0.907 | 0.890 | 105 | 192 |
+| Yuan 2.0 | group2 | 0.779 | 0.938 | 0.947 | 0.965 | 0.885 | 0.858 | 101 | 180 |
+| Yuan 2.0 | recursive500-100 | 0.796 | 0.903 | 0.956 | 0.956 | 0.882 | 0.857 | 122 | 269 |
+| Qwen3 0.6B | merge | 0.823 | 0.920 | 0.956 | 0.965 | 0.900 | 0.879 | 85 | 136 |
+| Qwen3 0.6B | group3 | 0.814 | 0.938 | 0.956 | 0.956 | 0.896 | 0.876 | 97 | 201 |
+| Qwen3 0.6B | group2 | 0.752 | 0.929 | 0.947 | 0.965 | 0.875 | 0.845 | 97 | 185 |
+| Qwen3 0.6B | recursive500-100 | 0.814 | 0.903 | 0.929 | 0.947 | 0.887 | 0.867 | 110 | 206 |
+
+### Test set: dense
+
+| model | chunking | hit@1 | hit@3 | hit@5 | hit@10 | nDCG@10 | MRR@10 | mean ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| bge-large | merge | 0.752 | 0.885 | 0.912 | 0.956 | 0.857 | 0.826 | 42 | 65 |
+| bge-large | group3 | 0.699 | 0.832 | 0.876 | 0.920 | 0.812 | 0.777 | 36 | 54 |
+| bge-large | group2 | 0.708 | 0.841 | 0.858 | 0.920 | 0.816 | 0.783 | 39 | 62 |
+| bge-large | recursive500-100 | 0.743 | 0.894 | 0.912 | 0.947 | 0.850 | 0.819 | 39 | 65 |
+| Yuan 2.0 | merge | 0.717 | 0.814 | 0.850 | 0.903 | 0.806 | 0.776 | 99 | 181 |
+| Yuan 2.0 | group3 | 0.673 | 0.788 | 0.814 | 0.858 | 0.763 | 0.732 | 103 | 179 |
+| Yuan 2.0 | group2 | 0.646 | 0.823 | 0.858 | 0.903 | 0.778 | 0.737 | 100 | 170 |
+| Yuan 2.0 | recursive500-100 | 0.726 | 0.814 | 0.832 | 0.920 | 0.811 | 0.777 | 125 | 242 |
+| Qwen3 0.6B | merge | 0.726 | 0.867 | 0.894 | 0.929 | 0.831 | 0.799 | 94 | 171 |
+| Qwen3 0.6B | group3 | 0.673 | 0.823 | 0.850 | 0.894 | 0.787 | 0.752 | 91 | 144 |
+| Qwen3 0.6B | group2 | 0.708 | 0.858 | 0.885 | 0.920 | 0.822 | 0.790 | 104 | 178 |
+| Qwen3 0.6B | recursive500-100 | 0.699 | 0.823 | 0.850 | 0.903 | 0.802 | 0.770 | 108 | 200 |
+
+### Test set: BM25
+
+BM25 does not use the embedding model, so one row per chunking.
+
+| chunking | hit@1 | hit@3 | hit@5 | hit@10 | nDCG@10 | MRR@10 | mean ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|
+| merge | 0.761 | 0.858 | 0.894 | 0.938 | 0.849 | 0.820 | 5 | 8 |
+| group3 | 0.796 | 0.920 | 0.929 | 0.965 | 0.884 | 0.858 | 5 | 6 |
+| group2 | 0.761 | 0.894 | 0.920 | 0.938 | 0.858 | 0.832 | 4 | 4 |
+| recursive500-100 | 0.752 | 0.876 | 0.903 | 0.938 | 0.848 | 0.819 | 4 | 5 |
+
+### Test set: best setup per question type
+
+| type | questions | mode | best setup | hit@1 | hit@5 |
+|---|---|---|---|---|---|
+| plot | 57 | dense | bge-large, `recursive500-100` | 0.772 | 0.912 |
+| plot | 57 | hybrid | bge-large, `merge`; Yuan 2.0, `group3` | 0.877 | 0.982 |
+| detail | 37 | dense | bge-large, `group2` | 0.892 | 0.973 |
+| detail | 37 | hybrid | bge-large, `group2` | 0.973 | 1.000 |
+| theme | 12 | dense | Yuan 2.0, `merge`; Yuan 2.0, `group2`; Yuan 2.0, `recursive500-100` | 0.750 | 0.833 |
+| theme | 12 | hybrid | Yuan 2.0, `group3`; Yuan 2.0, `recursive500-100`; Qwen3 0.6B, `group3` | 0.833 | 1.000 |
+| title | 3 | dense | 8 setups tied | 1.000 | 1.000 |
+| title | 3 | hybrid | 9 setups tied | 1.000 | 1.000 |
+| id | 3 | dense | 12 setups tied | 0.000 | 0.000 |
+| id | 3 | hybrid | 12 setups tied | 0.000 | 0.000 |
+| unanswerable | 1 | dense | 12 setups tied | 0.000 | 1.000 |
+| unanswerable | 1 | hybrid | 12 setups tied | 0.000 | 1.000 |
+
+The `title`, `id` and `unanswerable` groups have 1 to 3 questions each. `id` questions score 0 everywhere: a story id is not in the indexed text, so these need a direct lookup, not search.
+
+### Copied sentences: hybrid
+
+| model | chunking | hit@1 | hit@3 | hit@5 | hit@10 | nDCG@10 | MRR@10 | mean ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| bge-large | merge | 0.930 | 1.000 | 1.000 | 1.000 | 0.974 | 0.964 | 29 | 40 |
+| bge-large | group3 | 0.900 | 0.995 | 1.000 | 1.000 | 0.961 | 0.948 | 35 | 57 |
+| bge-large | group2 | 0.880 | 1.000 | 1.000 | 1.000 | 0.954 | 0.938 | 38 | 56 |
+| bge-large | recursive500-100 | 0.935 | 1.000 | 1.000 | 1.000 | 0.976 | 0.968 | 35 | 55 |
+| Yuan 2.0 | merge | 0.945 | 1.000 | 1.000 | 1.000 | 0.979 | 0.972 | 86 | 127 |
+| Yuan 2.0 | group3 | 0.885 | 1.000 | 1.000 | 1.000 | 0.956 | 0.941 | 95 | 229 |
+| Yuan 2.0 | group2 | 0.900 | 1.000 | 1.000 | 1.000 | 0.962 | 0.948 | 100 | 165 |
+| Yuan 2.0 | recursive500-100 | 0.940 | 1.000 | 1.000 | 1.000 | 0.977 | 0.968 | 111 | 197 |
+| Qwen3 0.6B | merge | 0.945 | 1.000 | 1.000 | 1.000 | 0.979 | 0.972 | 107 | 175 |
+| Qwen3 0.6B | group3 | 0.910 | 0.995 | 1.000 | 1.000 | 0.964 | 0.952 | 92 | 171 |
+| Qwen3 0.6B | group2 | 0.935 | 1.000 | 1.000 | 1.000 | 0.975 | 0.966 | 87 | 163 |
+| Qwen3 0.6B | recursive500-100 | 0.905 | 1.000 | 1.000 | 1.000 | 0.962 | 0.949 | 108 | 183 |
+
+### Copied sentences: dense
+
+| model | chunking | hit@1 | hit@3 | hit@5 | hit@10 | nDCG@10 | MRR@10 | mean ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| bge-large | merge | 0.765 | 0.850 | 0.870 | 0.905 | 0.834 | 0.812 | 30 | 50 |
+| bge-large | group3 | 0.650 | 0.725 | 0.760 | 0.825 | 0.730 | 0.701 | 31 | 53 |
+| bge-large | group2 | 0.645 | 0.760 | 0.815 | 0.870 | 0.754 | 0.718 | 33 | 53 |
+| bge-large | recursive500-100 | 0.755 | 0.835 | 0.860 | 0.905 | 0.827 | 0.803 | 31 | 52 |
+| Yuan 2.0 | merge | 0.795 | 0.860 | 0.885 | 0.940 | 0.861 | 0.837 | 96 | 203 |
+| Yuan 2.0 | group3 | 0.615 | 0.740 | 0.805 | 0.850 | 0.730 | 0.692 | 87 | 158 |
+| Yuan 2.0 | group2 | 0.710 | 0.825 | 0.845 | 0.885 | 0.801 | 0.774 | 100 | 168 |
+| Yuan 2.0 | recursive500-100 | 0.750 | 0.840 | 0.875 | 0.920 | 0.831 | 0.803 | 104 | 200 |
+| Qwen3 0.6B | merge | 0.795 | 0.895 | 0.925 | 0.960 | 0.879 | 0.853 | 97 | 169 |
+| Qwen3 0.6B | group3 | 0.680 | 0.795 | 0.855 | 0.875 | 0.778 | 0.746 | 97 | 174 |
+| Qwen3 0.6B | group2 | 0.730 | 0.825 | 0.865 | 0.905 | 0.816 | 0.788 | 84 | 155 |
+| Qwen3 0.6B | recursive500-100 | 0.770 | 0.880 | 0.900 | 0.935 | 0.854 | 0.828 | 101 | 190 |
+
+### Copied sentences: BM25
+
+| chunking | hit@1 | hit@3 | hit@5 | hit@10 | nDCG@10 | MRR@10 | mean ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|
+| merge | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 3 | 4 |
+| group3 | 0.995 | 1.000 | 1.000 | 1.000 | 0.998 | 0.998 | 5 | 7 |
+| group2 | 0.995 | 1.000 | 1.000 | 1.000 | 0.998 | 0.998 | 4 | 5 |
+| recursive500-100 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 3 | 4 |
+
+### Reranking (bge-large, `merge`)
+
+Test set:
+
+| setup | hit@1 | hit@3 | hit@5 | hit@10 | nDCG@10 | MRR@10 | mean ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|
+| hybrid, no rerank | 0.823 | 0.920 | 0.938 | 0.965 | 0.899 | 0.877 | 33 | 51 |
+| rerank top 10 | 0.903 | 0.956 | 0.965 | 0.965 | 0.938 | 0.928 | 311 | 387 |
+| rerank top 20 | 0.903 | 0.965 | 0.973 | 0.973 | 0.943 | 0.933 | 611 | 726 |
+| rerank top 50 | 0.894 | 0.965 | 0.973 | 0.973 | 0.940 | 0.928 | 2092 | 3348 |
+
+By question type, hit@1 / nDCG@10:
+
+| type | questions | hybrid | top 10 | top 20 | top 50 |
+|---|---|---|---|---|---|
+| plot | 57 | 0.842 / 0.922 | 0.947 / 0.970 | 0.947 / 0.981 | 0.912 / 0.965 |
+| detail | 37 | 0.919 / 0.960 | 0.946 / 0.980 | 0.946 / 0.980 | 0.946 / 0.980 |
+| theme | 12 | 0.667 / 0.843 | 0.833 / 0.911 | 0.833 / 0.911 | 0.917 / 0.953 |
+
+Copied sentences:
+
+| setup | hit@1 | hit@3 | hit@5 | hit@10 | nDCG@10 | MRR@10 | mean ms | p95 ms |
+|---|---|---|---|---|---|---|---|---|
+| hybrid, no rerank | 0.935 | 1.000 | 1.000 | 1.000 | 0.975 | 0.967 | 32 | 52 |
+| rerank top 10 | 0.950 | 0.990 | 1.000 | 1.000 | 0.979 | 0.971 | 311 | 353 |
+| rerank top 20 | 0.940 | 0.985 | 0.995 | 1.000 | 0.973 | 0.964 | 606 | 719 |
+| rerank top 50 | 0.935 | 0.985 | 0.990 | 0.995 | 0.967 | 0.958 | 2399 | 3987 |
+
+- Top 10 cannot change hit@10, because it only reorders the chunks already at the top.
+- Top 50 is no better than top 20 and is about 3.4 times slower.
+- The `hybrid, no rerank` row comes from the top-10 run. Its hit@1 moved between 0.823 and 0.850 across runs on the same collection, so the reranker's gain is about +0.05 to +0.08, not one exact figure.
+
+### Limits
+
+- **Small test set:** 113 questions. The 95% interval on a hit rate near 0.95 is about +/-4 points.
+- **Question quality:** 61 of the questions (`q061` to `q121`) were written by an AI assistant from story excerpts and have not been reviewed by a person. Many stories are similar, so some questions may fit more than one story.
+- **Retrieval only:** the quality of chatbot answers is not measured.
+- **Latency** is from one laptop GPU, one query at a time.
+- **Not tried:** semantic chunking, sentence-window retrieval, parent-child chunking.
+
+### Reproduce
+
+Run from `task1_chatbot/` with Qdrant up. Use a separate collection for each model and chunking.
+
+```bash
+export EMBEDDER_REPO=BAAI/bge-large-en-v1.5
+export QUERY_PREFIX="Represent this sentence for searching relevant passages: "   # empty for Yuan and Qwen3
+export CHUNK_STRATEGY=merge              # merge | group | recursive
+export QDRANT_COLLECTION=stories_bge-large
+uv run --group eval python eval/upsert.py            # rebuilds the collection
+uv run --group eval python eval/retrieval_check.py   # writes eval/results/
+
+# group: LINES_PER_CHUNK=2 or 3.  recursive: CHUNK_CHARS=500 CHUNK_OVERLAP=100
+# reranking: RERANKER_REPO=Qwen/Qwen3-Reranker-0.6B RERANK_CANDIDATES=10
+```
+
+`pyproject.toml` takes torch from the CUDA 12.9 index to match this machine's driver. Change or remove that entry on other hardware.
 
 ## Local use
 

@@ -7,9 +7,25 @@ QUERY_PREFIX = os.getenv("QUERY_PREFIX", "")  # for models that need one but do 
 QDRANT_URL = os.getenv("QDRANT_URL") or "http://localhost:6333"
 COLLECTION = os.getenv("QDRANT_COLLECTION") or "stories"
 BM25_MODEL = "qdrant/bm25"
+# Optional reranker. When set, retrieval_check also scores the "hybrid+rerank" mode.
+RERANKER_REPO = os.getenv("RERANKER_REPO", "")
+# Chunks from the hybrid search that the reranker reorders; the rest keep their order.
+RERANK_CANDIDATES = int(os.getenv("RERANK_CANDIDATES") or 10)
 
 MAX_TOKENS = 1024  # embedder input limit
-MIN_CHUNK_TOKENS = 30  # chunking: a chunk is closed once it reaches this size
+# Chunking strategy: "merge" (lines joined up to MIN_CHUNK_TOKENS), "group" (every
+# LINES_PER_CHUNK non-empty lines, as in notebooks/data_exploration.ipynb section 9) or
+# "recursive" (RecursiveCharacterTextSplitter with CHUNK_CHARS and CHUNK_OVERLAP).
+CHUNK_STRATEGY = os.getenv("CHUNK_STRATEGY") or "merge"
+MIN_CHUNK_TOKENS = 30  # "merge": a chunk is closed once it reaches this size
+LINES_PER_CHUNK = int(os.getenv("LINES_PER_CHUNK") or 3)  # "group"
+CHUNK_CHARS = int(os.getenv("CHUNK_CHARS") or 500)  # "recursive"
+CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP") or 100)  # "recursive"
+# Names result files, e.g. "merge", "group2" or "recursive500-100".
+CHUNK_LABEL = {
+    "group": f"group{LINES_PER_CHUNK}",
+    "recursive": f"recursive{CHUNK_CHARS}-{CHUNK_OVERLAP}",
+}.get(CHUNK_STRATEGY, CHUNK_STRATEGY)
 UPSERT_BATCH = 256
 
 DATASET_REPO = "FareedKhan/1k_stories_100_genre"

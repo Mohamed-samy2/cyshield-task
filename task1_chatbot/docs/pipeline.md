@@ -78,7 +78,7 @@ uv run --group eval --env-file .env python eval/upsert.py   # skip if already lo
 uv run --group eval --env-file .env python eval/retrieval_check.py
 ```
 
-The local script writes `eval/<model name>.csv`. Chunks are merged into stories (best chunk sets a story's rank) before scoring, with binary relevance: a story is relevant if it is one of the question's expected stories. Reported at k = 1, 3, 5, 10:
+The local script writes `eval/results/<model name>__<chunking>.csv`; the model, chunking and reranker comparison is in the [README](../README.md#retrieval-comparison). Chunks are merged into stories (best chunk sets a story's rank) before scoring, with binary relevance: a story is relevant if it is one of the question's expected stories. Reported at k = 1, 3, 5, 10:
 
 - **hit@k:** share of questions with an expected story in the top k.
 - **recall@k:** expected stories found in the top k, divided by the number of expected stories.
@@ -92,7 +92,7 @@ Results are given for `dense`, `bm25` and `hybrid`, per question type and for ea
 
 | Question set | Source | Use |
 |---|---|---|
-| `test_set` (52 of 60) | `eval/test_set.jsonl`; questions with no expected story (all genre, most unanswerable) are skipped | Main benchmark |
+| `test_set` (113 of 121) | `eval/test_set.jsonl`; questions with no expected story (all genre, most unanswerable) are skipped | Main benchmark |
 | `copied_sentences` (200) | Generated from story text with a fixed seed | Sanity check only; favors keyword search |
 
 This measures retrieval only, not the quality of chatbot answers.
@@ -114,5 +114,5 @@ Exact title lookup (case-insensitive) found 1,000 of 1,000 stories.
 
 ## Next steps
 
-- Decide on a reranker (`bge-reranker-base`) and measure its effect on hit@5 and latency.
+- Bring the chosen chunking and reranker into the notebooks, which still use their own `merge` code without reranking.
 - Run both notebooks on Kaggle and evaluate the chat answers (see [llm_server.md](llm_server.md)).

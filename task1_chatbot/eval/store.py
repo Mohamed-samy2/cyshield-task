@@ -7,13 +7,14 @@ from dataclasses import dataclass
 from qdrant_client import QdrantClient, models
 
 from chunking import embedding_text, normalize
-from config import BM25_MODEL, COLLECTION, QDRANT_URL, UPSERT_BATCH
+from config import BM25_MODEL, COLLECTION, QDRANT_URL, RERANK_CANDIDATES, UPSERT_BATCH
 
 # Chunks each search method contributes before the two lists are fused.
 CANDIDATES = 100
 # More than the number of chunks in any story, and than the number of stories.
 SCROLL_LIMIT = 2_000
 MODES = ("dense", "bm25", "hybrid")
+RERANK_MODE = "hybrid+rerank"
 
 
 @dataclass(frozen=True)
@@ -40,11 +41,19 @@ def point_id(story_id: int, chunk_idx: int) -> str:
 
 
 class Store:
-    def __init__(self, embedder, url: str = QDRANT_URL, collection: str = COLLECTION) -> None:
+    def __init__(
+        self, embedder, url: str = QDRANT_URL, collection: str = COLLECTION, reranker=None
+    ) -> None:
         # cloud_inference=True sends BM25 text to the server, which computes the vector.
         self._client = QdrantClient(url=url, cloud_inference=True, timeout=120)
         self._embedder = embedder
         self._collection = collection
+        self._reranker = reranker
+
+    @property
+    def modes(self) -> tuple[str, ...]:
+        """The search modes this store can run."""
+        return (*MODES, RERANK_MODE) if self._reranker else MODES
 
     # ---- writing ----
 
@@ -140,7 +149,12 @@ class Store:
         }
 
     def rank(self, query: str, limit: int, mode: str = "hybrid") -> list[Chunk]:
-        """The top `limit` chunks. `hybrid` fuses the dense and BM25 ranks (RRF)."""
+        """The top `limit` chunks. `hybrid` fuses the dense and BM25 ranks (RRF);
+        `hybrid+rerank` reorders the best RERANK_CANDIDATES of those with the reranker."""
+        if mode == RERANK_MODE and self._reranker:
+            found = self.rank(query, max(limit, RERANK_CANDIDATES), "hybrid")
+            head = self._reranker.rerank(query, found[:RERANK_CANDIDATES])
+            return (head + found[RERANK_CANDIDATES:])[:limit]
         if mode not in MODES:
             raise ValueError(f"unknown search mode: {mode}")
         dense = None if mode == "bm25" else self._embedder.embed_query(query).tolist()
