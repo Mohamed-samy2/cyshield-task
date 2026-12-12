@@ -152,9 +152,9 @@ def run(store: Store, df: pd.DataFrame, model: str = EMBEDDER_REPO) -> Path:
 def main() -> None:
     reranker = None
     if RERANKER_REPO:
-        from rerank import Reranker
+        from rerank import load_reranker
 
-        reranker = Reranker()
+        reranker = load_reranker()
     run(Store(Embedder(), reranker=reranker), load_dataset())
 
 

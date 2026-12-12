@@ -1,6 +1,7 @@
 """Splits stories into the chunks that are embedded and stored. To change the strategy,
 replace `chunk_story`; `build_chunks` and the rest of the pipeline stay the same."""
 
+import re
 from collections.abc import Callable
 
 import pandas as pd
@@ -60,20 +61,64 @@ def recursive_split(story: str) -> list[str]:
     return splitter.split_text(story)
 
 
-def chunk_story(story: str, count_tokens: Callable[[str], int]) -> list[str]:
-    """The chunks of one story, using the strategy set in CHUNK_STRATEGY."""
+# "Chapter 1: ...", "Part II", "Act 3 - ...", "Prologue", "Epilogue: ..." on their own line.
+HEADING = re.compile(
+    r"^[#*\s]*((chapter|part|act|section)\s+(\d+|[ivxlc]+|one|two|three|four|five|six|seven|eight"
+    r"|nine|ten)\b|prologue\b|epilogue\b|interlude\b)",
+    re.IGNORECASE,
+)
+MAX_HEADING_WORDS = 14
+
+
+def split_sections(story: str) -> list[tuple[str, str]]:
+    """(heading, text) for each chapter. Text before the first heading has no heading. A
+    heading with no text of its own ("Act I" just above "Chapter 1") joins the next one."""
+    sections: list[tuple[str, list[str]]] = [("", [])]
+    for line in (raw.strip() for raw in story.split("\n")):
+        if not line:
+            continue
+        if HEADING.match(line) and len(line.split()) <= MAX_HEADING_WORDS:
+            heading, body = sections[-1]
+            if heading and not body:
+                sections[-1] = (f"{heading} / {line.strip('#* ')}", body)
+            else:
+                sections.append((line.strip("#* "), []))
+        else:
+            sections[-1][1].append(line)
+    return [(heading, "\n".join(body)) for heading, body in sections if body]
+
+
+def section_chunks(story: str, count_tokens: Callable[[str], int]) -> list[tuple[str, str]]:
+    """Strategy "section". Lines are chunked as in "merge", never across two chapters,
+    and each chunk carries the heading of its chapter."""
+    return [
+        (heading, chunk)
+        for heading, text in split_sections(story)
+        for chunk in merge_lines(text, count_tokens)
+    ]
+
+
+def chunk_story(story: str, count_tokens: Callable[[str], int]) -> list[tuple[str, str]]:
+    """(heading, text) of each chunk, using the strategy set in CHUNK_STRATEGY. Only
+    "section" sets a heading."""
+    if CHUNK_STRATEGY == "section":
+        return section_chunks(story, count_tokens)
     if CHUNK_STRATEGY == "merge":
-        return merge_lines(story, count_tokens)
-    if CHUNK_STRATEGY == "group":
-        return group_lines(story)
-    if CHUNK_STRATEGY == "recursive":
-        return recursive_split(story)
-    raise ValueError(f"unknown CHUNK_STRATEGY: {CHUNK_STRATEGY}")
+        chunks = merge_lines(story, count_tokens)
+    elif CHUNK_STRATEGY == "group":
+        chunks = group_lines(story)
+    elif CHUNK_STRATEGY == "recursive":
+        chunks = recursive_split(story)
+    else:
+        raise ValueError(f"unknown CHUNK_STRATEGY: {CHUNK_STRATEGY}")
+    return [("", chunk) for chunk in chunks]
 
 
 def embedding_text(row: dict) -> str:
-    """What is embedded and indexed for BM25: the chunk with its title and genre."""
-    return f"Title: {row['title']}\nGenre: {row['genre']}\n{row['text']}"
+    """What is embedded, indexed for BM25 and reranked: the chunk with its title, genre
+    and, if it has one, chapter heading."""
+    section = f"{row['section']}\n" if row.get("section") else ""
+    return f"Title: {row['title']}\nGenre: {row['genre']}\n{section}{row['text']}"
 
 
 def build_chunks(df: pd.DataFrame, count_tokens: Callable[[str], int]) -> list[dict]:
@@ -85,8 +130,9 @@ def build_chunks(df: pd.DataFrame, count_tokens: Callable[[str], int]) -> list[d
             "title_norm": normalize(story.title),
             "genre": story.genre,
             "chunk_idx": idx,
+            "section": section,
             "text": text,
         }
         for story in df.itertuples()
-        for idx, text in enumerate(chunk_story(story.story, count_tokens))
+        for idx, (section, text) in enumerate(chunk_story(story.story, count_tokens))
     ]

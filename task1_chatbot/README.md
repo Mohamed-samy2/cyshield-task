@@ -19,10 +19,11 @@ To change the embedding model, set `EMBEDDER_REPO` in both notebooks and run ing
 |---|---|
 | `eval/config.py` | Settings: model, Qdrant, chunking, reranker, dataset |
 | `eval/dataset.py` | Loads the stories |
+| `eval/cleaning.py` | Removes repeated paragraphs |
 | `eval/chunking.py` | Chunking strategies (add a new one here) |
 | `eval/embedding.py` | The embedding model |
 | `eval/store.py` | Qdrant collection, writing and search, including the rerank mode |
-| `eval/rerank.py` | The reranker |
+| `eval/rerank.py` | The rerankers |
 | `eval/upsert.py` | Script: dataset -> chunks -> embeddings -> Qdrant |
 | `eval/retrieval_check.py` | Script: scores retrieval into `eval/results/` |
 | `eval/test_set.json` | Questions with their expected stories |
@@ -30,6 +31,98 @@ To change the embedding model, set `EMBEDDER_REPO` in both notebooks and run ing
 | `docker-compose.yml` | Local Qdrant |
 | `notebooks/` | The two pipelines and data exploration |
 | `docs/` | [Pipeline](docs/pipeline.md), [LLM inference](docs/llm_server.md), [chat behavior](docs/api.md) |
+
+## Decisions
+
+| Step | Decision | Status |
+|---|---|---|
+| Text processing | Remove repeated paragraphs within a story | Done |
+| Chunking | Split on `\n` (lines under 30 tokens are joined); every chunk carries the title, genre and chapter heading (`section`) if the story has one | Done |
+| Embedding | `BAAI/bge-large-en-v1.5` on the GPU | Chosen on retrieval scores |
+| Reranker | `ibm-granite/granite-embedding-reranker-english-r2` on the top 10 hybrid chunks | Chosen on retrieval scores; **still to be tested with the LLM** |
+| Context | The top 5 chunks; the top 3 also get the previous and next chunk | Done |
+
+A search: embed the question, take the top 100 chunks by meaning and the top 100 by BM25, fuse them (RRF), rerank the best 10, keep 5, then add the neighbours of the top 3.
+
+### Text processing
+
+Some stories repeat whole paragraphs, for example `254530` ("Threads Beyond Time") repeats its ending. Every later copy of a paragraph within a story is removed when the data is loaded; the downloaded dataset is not changed. This affects 20 of the 1,000 stories and removes 121 of 20,041 paragraphs (up to 54% of one story). Near-identical paragraphs are kept.
+
+### Chunking: `section` compared with plain `merge`
+
+bge-large and Granite, both on the cleaned text, 194 questions:
+
+| chunking | mode | hit@1 | hit@3 | hit@5 | hit@10 | nDCG@10 | MRR@10 | mean ms | chunks |
+|---|---|---|---|---|---|---|---|---|---|
+| section | dense | 0.799 | 0.918 | 0.938 | 0.964 | 0.884 | 0.863 | 40 | 18,136 |
+| section | bm25 | 0.820 | 0.887 | 0.902 | 0.933 | 0.870 | 0.858 | 4 | 18,136 |
+| section | hybrid | 0.871 | 0.938 | 0.954 | 0.969 | 0.919 | 0.907 | 34 | 18,136 |
+| section | hybrid+rerank | 0.943 | 0.964 | 0.969 | 0.969 | 0.955 | 0.954 | 152 | 18,136 |
+| merge | dense | 0.794 | 0.918 | 0.938 | 0.964 | 0.882 | 0.860 | 41 | 18,142 |
+| merge | bm25 | 0.820 | 0.881 | 0.907 | 0.938 | 0.872 | 0.859 | 3 | 18,142 |
+| merge | hybrid | 0.881 | 0.943 | 0.954 | 0.969 | 0.923 | 0.913 | 35 | 18,142 |
+| merge | hybrid+rerank | 0.943 | 0.964 | 0.969 | 0.969 | 0.955 | 0.954 | 152 | 18,142 |
+
+The two are tied: only 185 stories have `Chapter`, `Part`, `Act`, `Prologue` or `Epilogue` headings. `section` is kept because the chapter heading gives the LLM more context at no cost in retrieval. A chapter is not one chunk: each line stays a chunk and repeats its chapter's heading.
+
+By question type (`section`), hit@1 / nDCG@10:
+
+| type | questions | hybrid | hybrid + Granite |
+|---|---|---|---|
+| plot | 57 | 0.877 / 0.934 | 0.930 / 0.960 |
+| detail | 37 | 0.919 / 0.960 | 1.000 / 1.000 |
+| middle | 27 | 1.000 / 1.000 | 1.000 / 1.000 |
+| end | 26 | 1.000 / 1.000 | 1.000 / 1.000 |
+| theme | 12 | 0.667 / 0.843 | 0.917 / 0.969 |
+| typo | 10 | 0.300 / 0.569 | 0.800 / 0.800 |
+| multi | 10 | 1.000 / 0.937 | 1.000 / 0.946 |
+| unanswerable | 9 | 0.889 / 0.928 | 0.889 / 0.944 |
+| title | 3 | 1.000 / 1.000 | 1.000 / 1.000 |
+| id | 3 | 0.000 / 0.000 | 0.000 / 0.000 |
+
+`id` questions score 0 with search; the chatbot answers them with a direct lookup.
+
+**Neighbours of the top 3:** the answer text is in the top 5 passages for 0.914 of 175 questions with them and 0.903 without (`merge`: 0.920 and 0.909), for about 2,765 instead of 1,650 characters of context.
+
+### Embedding models
+
+`merge` chunking before text processing, Qwen3 reranker on the top 10, 194 questions:
+
+| model | dim | dense MB | dense hit@1 | hybrid hit@1 | hybrid nDCG@10 | + rerank hit@1 | + rerank nDCG@10 | hybrid ms |
+|---|---|---|---|---|---|---|---|---|
+| bge-small | 384 | 28 | 0.742 | 0.835 | 0.901 | 0.923 | 0.946 | 24 |
+| bge-base | 768 | 56 | 0.768 | 0.840 | 0.906 | 0.928 | 0.947 | 26 |
+| **bge-large** | 1024 | 75 | 0.794 | 0.887 | 0.924 | 0.928 | 0.948 | 32 |
+| Yuan 2.0 | 1024 | 75 | 0.794 | 0.861 | 0.915 | 0.923 | 0.942 | 92 |
+| Jasper 600M | 2048 | 150 | 0.835 | 0.881 | 0.931 | 0.938 | 0.957 | 102 |
+
+With a reranker the models are within about three questions of each other. bge-large has the best hybrid hit@1 and is fast. Jasper is the strongest in dense search but needs twice the index and about three times the time. bge-small is the lighter choice if the chatbot moves to CPU.
+
+### Rerankers
+
+bge-large, `merge` chunking before text processing, top 10 reranked, 194 questions:
+
+| reranker | hit@1 | hit@3 | hit@5 | nDCG@10 | MRR@10 | mean ms | p95 ms |
+|---|---|---|---|---|---|---|---|
+| none (hybrid only) | 0.887 | 0.933 | 0.954 | 0.924 | 0.915 | 32 | 51 |
+| **Granite r2** | 0.943 | 0.964 | 0.969 | 0.955 | 0.954 | 161 | 199 |
+| Qwen3-Reranker-0.6B | 0.928 | 0.964 | 0.969 | 0.948 | 0.945 | 311 | 358 |
+| ms-marco-MiniLM-L12-v2 | 0.902 | 0.959 | 0.969 | 0.937 | 0.930 | 64 | 88 |
+| bge-reranker-base | 0.887 | 0.964 | 0.969 | 0.931 | 0.923 | 127 | 169 |
+
+Granite has the best hit@1 and nDCG@10 and is about twice as fast as Qwen3. Its lead over Qwen3 is about three questions.
+
+### GPU use
+
+RTX 2060 (6,144 MiB), bge-large in fp16 with Granite, measured with `nvidia-smi` once a second:
+
+| stage | peak memory | GPU utilisation while busy (mean / max) |
+|---|---|---|
+| idle | 279 MiB | 0% |
+| embedding all chunks | 1,755 MiB | 74% / 94% |
+| search and rerank (evaluation) | 2,347 MiB | 53% / 82% |
+
+In PyTorch the bge-large weights take 648 MiB and the Granite weights 577 MiB. The chat LLM is not included.
 
 ## Retrieval comparison
 
@@ -48,7 +141,7 @@ Three embedding models, four chunking strategies and one reranker, scored on the
 
 Chunks are merged into stories before scoring. A story is relevant if it is one of the question's expected stories. Latency is per query and includes query embedding, search and reranking.
 
-### Full test set: 194 scorable questions (the latest results)
+### Full test set: 194 scorable questions (bge-large and Yuan, Qwen3 reranker)
 
 `eval/test_set.json` has 209 questions, of which 194 name at least one story to find. Only the recommended setup was re-run on it: `merge` chunking, with the reranker on the top 10 hybrid chunks, for bge-large and, for comparison, Yuan 2.0. CSVs: `eval/results/q209/`.
 
@@ -107,7 +200,7 @@ Chunk counts are for bge-large; the other tokenizers give 18,251 for `merge`. Th
 - **Dense search prefers the smaller chunks** (`merge`, `recursive500-100`); **BM25 prefers `group3`.**
 - **Reranking is the largest single gain.** Top 10 gets nearly all of it for about 0.3 s per query.
 
-**Recommended:** bge-large, `merge`, hybrid, rerank top 10. Without a latency budget for reranking: the same without the reranker.
+The choice made since then is in [Decisions](#decisions).
 
 ### Test set: hybrid
 
@@ -263,13 +356,14 @@ Run from `task1_chatbot/` with Qdrant up. Use a separate collection for each mod
 ```bash
 export EMBEDDER_REPO=BAAI/bge-large-en-v1.5
 export QUERY_PREFIX="Represent this sentence for searching relevant passages: "   # empty for Yuan and Qwen3
-export CHUNK_STRATEGY=merge              # merge | group | recursive
+export CHUNK_STRATEGY=merge              # section | merge | group | recursive
 export QDRANT_COLLECTION=stories_bge-large
 uv run --group eval python eval/upsert.py            # rebuilds the collection
 uv run --group eval python eval/retrieval_check.py   # writes eval/results/
 
+# The defaults are the decided setup (section, bge-large, Granite, top 10).
 # group: LINES_PER_CHUNK=2 or 3.  recursive: CHUNK_CHARS=500 CHUNK_OVERLAP=100
-# reranking: RERANKER_REPO=Qwen/Qwen3-Reranker-0.6B RERANK_CANDIDATES=10
+# other reranker: RERANKER_REPO=Qwen/Qwen3-Reranker-0.6B.  none: RERANKER_REPO=
 ```
 
 `pyproject.toml` takes torch from the CUDA 12.9 index to match this machine's driver. Change or remove that entry on other hardware.

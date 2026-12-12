@@ -2,15 +2,23 @@
 different fusion belongs in `Store.rank`."""
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from qdrant_client import QdrantClient, models
 
 from chunking import embedding_text, normalize
-from config import BM25_MODEL, COLLECTION, QDRANT_URL, RERANK_CANDIDATES, UPSERT_BATCH
+from config import (
+    BM25_MODEL,
+    COLLECTION,
+    EXPAND_TOP,
+    EXPAND_WINDOW,
+    QDRANT_URL,
+    RERANK_CANDIDATES,
+    UPSERT_BATCH,
+)
 
 # Chunks each search method contributes before the two lists are fused.
-CANDIDATES = 100
+CANDIDATES = 25
 # More than the number of chunks in any story, and than the number of stories.
 SCROLL_LIMIT = 2_000
 MODES = ("dense", "bm25", "hybrid")
@@ -24,10 +32,12 @@ class Chunk:
     genre: str
     chunk_idx: int
     text: str
+    section: str = ""  # chapter heading, set by the "section" chunking
 
     @classmethod
     def from_payload(cls, payload: dict) -> "Chunk":
-        return cls(**{name: payload[name] for name in cls.__dataclass_fields__})
+        # Collections built before "section" existed do not have that key.
+        return cls(**{name: payload[name] for name in cls.__dataclass_fields__ if name in payload})
 
 
 def _match(key: str, value) -> models.FieldCondition:
@@ -173,3 +183,48 @@ class Store:
             self._collection, limit=limit, with_payload=True, **args
         ).points
         return [Chunk.from_payload(p.payload) for p in points]
+
+    def search(
+        self,
+        query: str,
+        limit: int = 5,
+        mode: str = "hybrid",
+        expand_top: int = EXPAND_TOP,
+        window: int = EXPAND_WINDOW,
+    ) -> list[Chunk]:
+        """`rank`, then each of the first `expand_top` hits gets the `window` chunks before
+        and after it, where they exist. See `expand`."""
+        return self.expand(self.rank(query, limit, mode), expand_top, window)
+
+    def expand(self, hits: list[Chunk], top: int, window: int) -> list[Chunk]:
+        """The hits in the same order, the first `top` widened with their neighbours. A
+        widened passage keeps its hit's chunk_idx. No chunk appears twice: overlapping
+        windows merge into the better hit's passage, and later hits already shown are
+        dropped."""
+        groups: list[tuple[Chunk, dict[int, Chunk]]] = []  # hit, {chunk_idx: chunk}
+        for n, hit in enumerate(hits):
+            found = {hit.chunk_idx: hit}
+            if n < top:
+                wanted = range(hit.chunk_idx - window, hit.chunk_idx + window + 1)
+                found = {c.chunk_idx: c for c in self.story(hit.story_id) if c.chunk_idx in wanted}
+            same = [g for g in groups if g[0].story_id == hit.story_id]
+            if any(hit.chunk_idx in chunks for _, chunks in same):
+                continue
+            overlapping = next((c for _, c in same if c.keys() & found.keys()), None)
+            if overlapping is None:
+                groups.append((hit, found))
+            else:
+                overlapping.update(found)
+        return [replace(hit, text=join_chunks(chunks)) for hit, chunks in groups]
+
+
+def join_chunks(chunks: dict[int, Chunk]) -> str:
+    """The texts in story order, with a chapter heading wherever the chapter changes."""
+    lines, section = [], ""
+    for _, chunk in sorted(chunks.items()):
+        if chunk.section != section:
+            section = chunk.section
+            if section:
+                lines.append(section)
+        lines.append(chunk.text)
+    return "\n".join(lines)

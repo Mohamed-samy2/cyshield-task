@@ -64,7 +64,10 @@ A full story is rebuilt by joining its chunks in `chunk_idx` order with newlines
 1. Embed the question with the model's query prompt, if it declares one (`QUERY_PREFIX` overrides it).
 2. Fetch the top 100 chunks by dense similarity and the top 100 by BM25.
 3. Fuse both lists with Reciprocal Rank Fusion.
-4. Return the top K chunks as they are. One story can fill several of the K places.
+4. Rerank the best 10 with the Granite reranker and keep the top 5.
+5. Give the top 3 the previous and next chunk of their story; overlapping passages are merged.
+
+Why these choices: [README](../README.md#decisions).
 
 The retrieval code is in both notebooks and, split by role (`chunking.py`, `embedding.py`, `store.py`, `upsert.py`), in `eval/`; keep the copies in step. See [api.md](api.md) for the chat behavior.
 

@@ -1,7 +1,10 @@
-"""Reorders the chunks a search returned. Qwen3-Reranker is a causal language model
-that is asked whether a passage answers a question; the score is the probability of
-"yes". To try another reranker, replace this class (keep `rerank`)."""
+"""Reorders the chunks a search returned. `load_reranker` picks the class for a model:
+Qwen3-Reranker is a causal language model that is asked whether a passage answers a
+question (the score is the probability of "yes"); other models are cross-encoders."""
 
+from dataclasses import asdict
+
+from chunking import embedding_text
 from config import RERANKER_REPO
 
 INSTRUCTION = "Given a question about a story, judge whether the passage helps answer it"
@@ -55,8 +58,26 @@ class Reranker:
         return scores
 
     def rerank(self, query: str, chunks: list, top_n: int | None = None) -> list:
-        """The chunks (store.Chunk) best first, with the title and genre the index uses."""
-        passages = [f"Title: {c.title}\nGenre: {c.genre}\n{c.text}" for c in chunks]
+        """The chunks (store.Chunk) best first, scored on the same text the index uses."""
+        passages = [embedding_text(asdict(c)) for c in chunks]
         scores = self.score(query, passages)
         order = sorted(range(len(chunks)), key=lambda i: scores[i], reverse=True)
         return [chunks[i] for i in order][:top_n]
+
+
+class CrossEncoderReranker(Reranker):
+    """A sequence-classification model that scores a (question, passage) pair directly,
+    such as ms-marco-MiniLM or the Granite reranker."""
+
+    def __init__(self, repo: str, device: str | None = None) -> None:
+        from sentence_transformers import CrossEncoder
+
+        self.model = CrossEncoder(repo, device=device, max_length=512)
+
+    def score(self, query: str, passages: list[str], batch_size: int = 16) -> list[float]:
+        pairs = [(query, passage) for passage in passages]
+        return self.model.predict(pairs, batch_size=batch_size, show_progress_bar=False).tolist()
+
+
+def load_reranker(repo: str = RERANKER_REPO) -> Reranker:
+    return Reranker(repo) if "qwen3-reranker" in repo.lower() else CrossEncoderReranker(repo)
