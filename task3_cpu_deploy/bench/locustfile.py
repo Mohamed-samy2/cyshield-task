@@ -43,7 +43,8 @@ class _Bounded(HttpUser):
 
     def done(self) -> None:
         if next(_finished) >= REQUESTS:
-            self.environment.runner.quit()
+            # From another greenlet: quit() stops the users, including the caller.
+            gevent.spawn(self.environment.runner.quit)
 
 
 def _record(name: str, seconds: float) -> None:

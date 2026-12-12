@@ -4,6 +4,8 @@ LoRA adapter on the chatbot's LLM that outputs a story's genre.
 
 **Result:** on the 100 held-out test stories the adapter on `Qwen/Qwen3-4B-Instruct-2507` scores **0.68 accuracy** and 0.63 macro F1 (zero-shot: 0.11 and 0.09).
 
+**Training documentation:** [docs/training.md](docs/training.md) (method, settings, curves, test results, limits).
+
 ## Notebooks
 
 | Notebook | What it does |

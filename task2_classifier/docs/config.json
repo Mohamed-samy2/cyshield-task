@@ -1,0 +1,33 @@
+{
+  "model_id": "Qwen/Qwen3-4B-Instruct-2507",
+  "dataset_url": "hf://datasets/FareedKhan/1k_stories_100_genre/1k_stories_100_genre.csv",
+  "dataset_revision": "c13f99d8b59118f63f9f67876e9e67b90578315f",
+  "seed": 42,
+  "max_story_tokens": 4096,
+  "val_fraction": 0.1,
+  "test_fraction": 0.1,
+  "lora_r": 16,
+  "lora_alpha": 32,
+  "lora_dropout": 0.05,
+  "target_modules": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj",
+    "in_proj_qkv",
+    "in_proj_z",
+    "out_proj",
+    "gate_proj",
+    "up_proj",
+    "down_proj"
+  ],
+  "epochs": 7,
+  "batch_size": 4,
+  "grad_accum": 8,
+  "learning_rate": 0.0002,
+  "weight_decay": 0.01,
+  "warmup_ratio": 0.1,
+  "lr_scheduler": "cosine",
+  "max_grad_norm": 1.0,
+  "adapter_name": "genre"
+}

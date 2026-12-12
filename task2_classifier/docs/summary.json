@@ -1,0 +1,26 @@
+{
+  "baseline": {
+    "accuracy": 0.11,
+    "macro_precision": 0.0816371650844975,
+    "macro_recall": 0.1111111111111111,
+    "macro_f1": 0.08575655545352515,
+    "invalid_rate": 0.09
+  },
+  "test": {
+    "accuracy": 0.68,
+    "macro_precision": 0.6077441077441078,
+    "macro_recall": 0.6818181818181818,
+    "macro_f1": 0.6296296296296297,
+    "invalid_rate": 0.03
+  },
+  "test_masked": {
+    "accuracy": 0.66,
+    "macro_precision": 0.5774410774410775,
+    "macro_recall": 0.6616161616161617,
+    "macro_f1": 0.6026936026936027,
+    "invalid_rate": 0.03
+  },
+  "train_minutes": 418.3375230272611,
+  "peak_gpu_gb": 10.144853504,
+  "base_answers_identical": 1.0
+}
