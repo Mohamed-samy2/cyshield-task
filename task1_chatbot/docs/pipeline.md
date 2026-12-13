@@ -67,7 +67,7 @@ A full story is rebuilt by joining its chunks in `chunk_idx` order with newlines
 4. Rerank the best 10 with the Granite reranker and keep the top 5.
 5. Give the top 3 the previous and next chunk of their story; overlapping passages are merged.
 
-Why these choices: [README](../README.md#rag-pipeline).
+Why these choices: [README](rag_pipeline.md).
 
 The retrieval code is in both notebooks and, split by role (`chunking.py`, `embedding.py`, `store.py`, `upsert.py`), in `eval/`; keep the copies in step. See [api.md](api.md) for the chat behavior.
 
@@ -81,7 +81,7 @@ uv run --group eval --env-file .env python eval/upsert.py   # skip if already lo
 uv run --group eval --env-file .env python eval/retrieval_check.py
 ```
 
-The local script writes `eval/results/<model name>__<chunking>.csv`; the model, chunking and reranker comparison is in the [README](../README.md#retrieval-comparison). Chunks are merged into stories (best chunk sets a story's rank) before scoring, with binary relevance: a story is relevant if it is one of the question's expected stories. Reported at k = 1, 3, 5, 10:
+The local script writes `eval/results/<model name>__<chunking>.csv`; the model, chunking and reranker comparison is in [rag_pipeline.md](rag_pipeline.md#retrieval-comparison). Chunks are merged into stories (best chunk sets a story's rank) before scoring, with binary relevance: a story is relevant if it is one of the question's expected stories. Reported at k = 1, 3, 5, 10:
 
 - **hit@k:** share of questions with an expected story in the top k.
 - **recall@k:** expected stories found in the top k, divided by the number of expected stories.

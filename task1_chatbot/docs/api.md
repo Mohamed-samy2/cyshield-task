@@ -2,7 +2,7 @@
 
 The chat runs in [llm_inference.ipynb](../notebooks/llm_inference.ipynb). There is no HTTP chat API or web page; the only server is vLLM's OpenAI-compatible API.
 
-**Status:** not yet run against the real model.
+**Status:** run on Kaggle; see [chatbot](chatbot.md) for examples and timings.
 
 ## How a turn works
 
