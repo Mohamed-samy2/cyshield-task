@@ -145,7 +145,7 @@ With the final setup, reranking raises hit@1 from 0.881 to 0.943 and the mean la
 4. Keep the top 5.
 5. For the top 3, add the previous and the next chunk of the same story, so the LLM does not get a paragraph cut off from its context. Overlapping passages are merged.
 
-A question that names a story id is answered by a direct lookup, not by search (see [chat behavior](api.md)). Code: [store.py](../eval/store.py).
+A question that names a story id is answered by a direct lookup, not by search (see [chatbot](chatbot.md)). Code: [store.py](../eval/store.py).
 
 **Techniques compared**:
 

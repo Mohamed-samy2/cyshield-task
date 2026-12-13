@@ -39,7 +39,7 @@ The notebook **deletes and rebuilds** the collection on every run.
 | Chunk | Splits on newlines and drops blank lines. Lines are joined until a chunk has at least 30 tokens of the embedding model; a short remainder joins the previous chunk. No overlap. |
 | Context | The embedded text is `Title: ...`, `Genre: ...`, then the chunk. |
 | Dense vector | The `EMBEDDER_REPO` model through sentence-transformers, which applies the model's own pooling. Normalized. |
-| Keyword vector | Native Qdrant BM25 (`qdrant/bm25`) with IDF. See [spike_sparse.md](spike_sparse.md). |
+| Keyword vector | Native Qdrant BM25 (`qdrant/bm25`) with IDF. |
 | Store and verify | Upserts in batches of 256, then checks the point count and that all 1,000 stories are present. |
 
 ## Stored data
@@ -67,9 +67,9 @@ A full story is rebuilt by joining its chunks in `chunk_idx` order with newlines
 4. Rerank the best 10 with the Granite reranker and keep the top 5.
 5. Give the top 3 the previous and next chunk of their story; overlapping passages are merged.
 
-Why these choices: [README](rag_pipeline.md).
+Why these choices: [RAG pipeline](rag_pipeline.md).
 
-The retrieval code is in both notebooks and, split by role (`chunking.py`, `embedding.py`, `store.py`, `upsert.py`), in `eval/`; keep the copies in step. See [api.md](api.md) for the chat behavior.
+The retrieval code is in both notebooks and, split by role (`chunking.py`, `embedding.py`, `store.py`, `upsert.py`), in `eval/`; keep the copies in step. See [chatbot.md](chatbot.md) for the chat behavior.
 
 ## Evaluate retrieval
 
@@ -118,4 +118,4 @@ Exact title lookup (case-insensitive) found 1,000 of 1,000 stories.
 ## Next steps
 
 - Bring the chosen chunking and reranker into the notebooks, which still use their own `merge` code without reranking.
-- Run both notebooks on Kaggle and evaluate the chat answers (see [llm_server.md](llm_server.md)).
+- Run both notebooks on Kaggle and evaluate the chat answers (see [chatbot.md](chatbot.md)).

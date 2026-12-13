@@ -39,10 +39,7 @@ task1_chatbot/
 ├── docs/
 │   ├── rag_pipeline.md           # the RAG pipeline and its comparisons
 │   ├── pipeline.md               # ingestion and retrieval pipeline
-│   ├── llm_server.md             # vLLM settings
-│   ├── chatbot.md                # model, workflow, latency, load test and examples
-│   ├── api.md                    # chat behavior and tools
-│   └── spike_sparse.md           # why BM25 runs inside Qdrant
+│   └── chatbot.md                # model, workflow, latency, load test and examples
 ├── docker-compose.yml            # local Qdrant (data kept in ../data/qdrant)
 ├── .env.example                  # settings read by eval/config.py
 ├── pyproject.toml                # dependencies (groups: eval, dev)
@@ -73,9 +70,6 @@ The notebooks do not import these files; they carry their own copy of the code. 
 | [RAG pipeline](docs/rag_pipeline.md) | preprocessing, chunking, embedding, reranker, search, evaluation and the wider retrieval comparison |
 | [Chatbot](docs/chatbot.md) | model and serving, workflow architecture, context limits, examples, latency and load test |
 | [Pipeline](docs/pipeline.md) | ingestion steps and stored data |
-| [LLM server](docs/llm_server.md) | vLLM settings |
-| [Chat behavior](docs/api.md) | how a turn works, tools |
-| [BM25 spike](docs/spike_sparse.md) | why BM25 runs inside Qdrant |
 
 ## How to run
 
