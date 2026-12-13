@@ -25,7 +25,7 @@ MAX_TOKENS = 1024  # embedder input limit
 # LINES_PER_CHUNK non-empty lines, as in notebooks/data_exploration.ipynb section 9) or
 # "recursive" (RecursiveCharacterTextSplitter with CHUNK_CHARS and CHUNK_OVERLAP) or
 # "section" ("merge" within each chapter, with the chapter heading on every chunk).
-CHUNK_STRATEGY = os.getenv("CHUNK_STRATEGY") or "section"
+CHUNK_STRATEGY = os.getenv("CHUNK_STRATEGY") or "merge"
 MIN_CHUNK_TOKENS = 30  # "merge": a chunk is closed once it reaches this size
 LINES_PER_CHUNK = int(os.getenv("LINES_PER_CHUNK") or 3)  # "group"
 CHUNK_CHARS = int(os.getenv("CHUNK_CHARS") or 500)  # "recursive"

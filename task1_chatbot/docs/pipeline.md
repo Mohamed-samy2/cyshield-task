@@ -67,7 +67,7 @@ A full story is rebuilt by joining its chunks in `chunk_idx` order with newlines
 4. Rerank the best 10 with the Granite reranker and keep the top 5.
 5. Give the top 3 the previous and next chunk of their story; overlapping passages are merged.
 
-Why these choices: [README](../README.md#decisions).
+Why these choices: [README](../README.md#rag-pipeline).
 
 The retrieval code is in both notebooks and, split by role (`chunking.py`, `embedding.py`, `store.py`, `upsert.py`), in `eval/`; keep the copies in step. See [api.md](api.md) for the chat behavior.
 
