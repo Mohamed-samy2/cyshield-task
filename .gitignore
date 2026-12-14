@@ -221,3 +221,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Project specific ---
+models/*
+!models/.gitkeep
+data/raw/*
+data/qdrant/*
+data/mlflow/*
+data/processed/*
+!data/*/.gitkeep
+target/
+.venv/
+.env
+.env.backup*

@@ -1,0 +1,51 @@
+[project]
+name = "story-chatbot"
+version = "0.1.0"
+description = "Task 1: retrieval evaluation and notebooks (the pipeline and the LLM run on Kaggle)"
+requires-python = ">=3.11"
+# Data exploration notebook.
+dependencies = [
+  "huggingface-hub>=0.26",
+  "matplotlib>=3.9",
+  "pandas>=2.2",
+  "pyarrow>=17.0",
+  "qdrant-client>=1.15",
+  "scikit-learn>=1.5",
+  "tokenizers>=0.20",
+]
+
+[dependency-groups]
+# Running eval/retrieval_check.py on this machine (installs torch). Kaggle does not need it.
+eval = [
+    "langchain-text-splitters>=1.2.0",
+    "sentence-transformers>=5.0",
+    "torch",
+]
+dev = [
+  "ruff>=0.7",
+  "jupyterlab>=4.2",
+  "ipykernel>=6.29",
+  "nbconvert>=7.16",
+]
+
+[tool.uv]
+default-groups = ["dev"]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["eval"]
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+# torch built for CUDA 12.9: the NVIDIA driver on this machine supports up to 12.9.
+[[tool.uv.index]]
+name = "pytorch-cu129"
+url = "https://download.pytorch.org/whl/cu129"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu129" }

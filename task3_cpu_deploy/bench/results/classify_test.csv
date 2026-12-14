@@ -1,0 +1,24 @@
+id,genre,prediction,reference,confidence,seconds
+756882,Cyberpunk,Cyberpunk,Cyberpunk,0.9939,50.58
+687997,Alternate History,Alternate History,Alternate History,0.9524,31.86
+886153,Historical Adventure,Historical Adventure,Historical Adventure,0.9219,45.1
+687917,Alternate Reality,Alternate Reality,Futuristic,0.3578,63.03
+743319,Hard Science Fiction,Techno-Thriller,Techno-Thriller,0.6848,39.68
+825043,Domestic Fiction,Suburban Drama,Domestic Fiction,0.4218,28.86
+458385,Medical Mystery,Medical Mystery,Medical Mystery,0.9995,32.4
+317486,Detective Fiction,Detective Fiction,Crime,0.5761,25.8
+678335,Adventure,Survival,Adventure,0.6114,27.98
+840003,Horror,Psychological Horror,Psychological Horror,0.666,42.33
+425848,Dystopian,Dystopian,Dystopian,0.9999,40.76
+624543,Post-Apocalyptic,Post-Apocalyptic,Post-Apocalyptic,0.7954,99.77
+760825,War,War,War,0.7145,65.62
+379950,Satire,Satire,Humor,0.5902,43.8
+256787,Legal Drama,Legal Drama,Legal Drama,0.2652,54.03
+530595,Time-Loop,Time Travel,Time Travel,0.8646,45.21
+001328,Mythic Fiction,Mythic Fiction,Mythic Fiction,0.2931,42.34
+958020,Evolutionary Fiction,Evolutionary Fiction,Evolutionary Fiction,0.9799,35.56
+111898,Dreamlike,Dreamlike,Dreamlike,0.6748,30.31
+441892,Apocalyptic Comedy,Apocalyptic Comedy,Apocalyptic Comedy,0.9047,46.41
+980681,Techno-Mystery,Techno-Thriller,Techno-Thriller,0.6309,46.41
+311269,Comedy,Comedy,Comedy,0.7669,44.92
+659262,Western,Western,Western,0.9966,13.53

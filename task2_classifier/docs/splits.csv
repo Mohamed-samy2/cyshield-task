@@ -1,0 +1,1001 @@
+id,genre,split
+457580,Science Fiction,val
+297904,Fantasy,train
+620436,Mystery,train
+634687,Historical Adventure,train
+513427,Thriller,train
+313009,Historical Fiction,train
+143646,Adventure,val
+523790,Horror,train
+472270,Comedy,train
+959774,Crime,train
+428738,Dystopian,train
+756882,Cyberpunk,test
+890620,Steampunk,train
+51039,Post-Apocalyptic,val
+583972,Fairy Tale,train
+647742,Mythology,val
+697457,Western,val
+888593,War,train
+806732,Espionage,train
+969516,Superhero,train
+361323,Slice of Life,train
+317769,Magical Realism,train
+687997,Alternate History,test
+488842,Time Travel,train
+361939,Paranormal,val
+679014,Urban Fantasy,train
+344079,Satire,train
+26503,Political Drama,val
+101491,Coming-of-Age,val
+874109,Family Drama,train
+798586,Space Opera,train
+989690,Apocalyptic,train
+769313,Noir,train
+813960,Folklore,val
+134465,Legal Drama,train
+453868,Sports,train
+84334,Humor,train
+664632,Biographical,train
+484405,Psychological Thriller,train
+542172,Medical Drama,train
+886153,Historical Adventure,test
+982106,Disaster,train
+656497,Inspirational,train
+968975,Gothic,train
+771483,Experimental,train
+688212,Artistic Drama,train
+418200,Animal Fiction,train
+218093,Environmental,val
+849895,Techno-Thriller,train
+687917,Alternate Reality,test
+468507,Utopian,train
+830186,Mystery Comedy,train
+53855,Historical Romance,train
+152761,Space Western,train
+743319,Hard Science Fiction,test
+321190,Soft Science Fiction,train
+442903,Survival,train
+205790,Philosophical Fiction,train
+426983,Anthology,train
+263254,Futuristic,val
+691921,Religious Fiction,train
+918361,Military Fiction,train
+735471,Nautical Fiction,train
+250550,Alternate Dimension,train
+962694,Psychological Horror,train
+825043,Domestic Fiction,test
+964471,Coming-of-Middle-Age,train
+458385,Medical Mystery,test
+199924,Existential Drama,train
+317486,Detective Fiction,test
+325533,Workplace Drama,train
+636748,Spy Fiction,train
+503437,Technological Thriller,train
+22214,Romantic Fantasy,train
+48644,Time-Loop,train
+44416,Generation Gap,train
+597794,Political Satire,train
+225075,Supernatural Drama,train
+933381,Mythic Fiction,train
+383512,Evolutionary Fiction,train
+368676,Dreamlike,train
+531480,Philosophical Comedy,train
+954725,Supernatural Comedy,train
+171908,Animal Fantasy,train
+621732,Quantum Fiction,train
+438948,Multiverse,train
+272484,Artificial Intelligence,train
+769020,Mystery Thriller,train
+698518,Regency Romance,train
+629422,Space Thriller,train
+5816,Apocalyptic Comedy,val
+486901,Virtual Reality,val
+953242,Suburban Drama,train
+905287,Magical Girl,train
+696725,War Comedy,train
+795811,Space Exploration,val
+960869,Steampunk Fantasy,train
+448374,Noir Comedy,train
+46667,Social Commentary,train
+312056,Techno-Mystery,train
+377220,Science Fiction,train
+241635,Fantasy,val
+143087,Mystery,train
+163468,Historical Adventure,train
+52414,Thriller,train
+2561,Historical Fiction,train
+678335,Adventure,test
+840003,Horror,test
+784828,Comedy,train
+620150,Crime,train
+425848,Dystopian,test
+227383,Cyberpunk,train
+375518,Steampunk,train
+624543,Post-Apocalyptic,test
+721709,Fairy Tale,train
+689824,Mythology,train
+156556,Western,train
+760825,War,test
+610748,Espionage,train
+893293,Superhero,train
+981087,Slice of Life,train
+662831,Magical Realism,val
+617135,Alternate History,train
+461467,Time Travel,train
+73212,Paranormal,train
+410567,Urban Fantasy,val
+379950,Satire,test
+111554,Political Drama,train
+639455,Coming-of-Age,train
+126652,Family Drama,train
+622281,Space Opera,train
+857603,Apocalyptic,train
+907529,Noir,train
+781874,Folklore,train
+256787,Legal Drama,test
+52615,Sports,val
+331801,Humor,train
+742291,Biographical,train
+574317,Psychological Thriller,train
+647926,Medical Drama,train
+241613,Historical Adventure,train
+888429,Disaster,train
+168322,Inspirational,train
+534222,Gothic,train
+731006,Experimental,train
+664413,Artistic Drama,train
+327205,Animal Fiction,train
+615054,Environmental,train
+563302,Techno-Thriller,train
+549313,Alternate Reality,train
+717785,Utopian,train
+191046,Mystery Comedy,train
+78802,Historical Romance,train
+352166,Space Western,train
+378527,Hard Science Fiction,train
+277541,Soft Science Fiction,train
+841055,Survival,train
+192020,Philosophical Fiction,val
+399949,Anthology,train
+586499,Futuristic,train
+365277,Religious Fiction,train
+100339,Military Fiction,train
+243478,Nautical Fiction,train
+384695,Alternate Dimension,train
+494607,Psychological Horror,train
+67917,Domestic Fiction,train
+517418,Coming-of-Middle-Age,train
+779277,Medical Mystery,train
+450366,Existential Drama,train
+734213,Detective Fiction,train
+937351,Workplace Drama,val
+505527,Spy Fiction,train
+234960,Technological Thriller,train
+93842,Romantic Fantasy,val
+530595,Time-Loop,test
+860668,Generation Gap,train
+889847,Political Satire,train
+619094,Supernatural Drama,train
+1328,Mythic Fiction,test
+958020,Evolutionary Fiction,test
+111898,Dreamlike,test
+803794,Philosophical Comedy,train
+559013,Supernatural Comedy,train
+537077,Animal Fantasy,val
+745189,Quantum Fiction,train
+75842,Multiverse,train
+231443,Artificial Intelligence,train
+573812,Mystery Thriller,train
+421420,Regency Romance,train
+132245,Space Thriller,train
+441892,Apocalyptic Comedy,test
+216134,Virtual Reality,train
+203912,Suburban Drama,train
+570988,Magical Girl,train
+932500,War Comedy,train
+442476,Space Exploration,train
+775229,Steampunk Fantasy,train
+568781,Noir Comedy,val
+223823,Social Commentary,train
+980681,Techno-Mystery,test
+873393,Science Fiction,train
+567386,Fantasy,train
+308629,Mystery,val
+285856,Historical Adventure,train
+554360,Thriller,train
+809206,Historical Fiction,train
+221168,Adventure,train
+108984,Horror,train
+311269,Comedy,test
+892926,Crime,val
+307631,Dystopian,val
+803003,Cyberpunk,train
+176732,Steampunk,train
+826689,Post-Apocalyptic,train
+976193,Fairy Tale,train
+432746,Mythology,train
+659262,Western,test
+879548,War,val
+24163,Espionage,train
+989341,Superhero,train
+345855,Slice of Life,train
+606300,Magical Realism,train
+775757,Alternate History,train
+274256,Time Travel,val
+897742,Paranormal,train
+541891,Urban Fantasy,test
+359510,Satire,train
+231904,Political Drama,train
+859965,Coming-of-Age,train
+586157,Family Drama,val
+421511,Space Opera,train
+371795,Apocalyptic,train
+287146,Noir,test
+403256,Folklore,train
+355174,Legal Drama,val
+517729,Sports,train
+32281,Humor,test
+836002,Biographical,test
+790691,Psychological Thriller,train
+513149,Medical Drama,train
+938628,Historical Adventure,train
+818511,Disaster,train
+677965,Inspirational,val
+617076,Gothic,train
+889878,Experimental,train
+171631,Artistic Drama,train
+362354,Animal Fiction,train
+178241,Environmental,test
+671749,Techno-Thriller,test
+362525,Alternate Reality,train
+772357,Utopian,train
+815242,Mystery Comedy,train
+964224,Historical Romance,train
+232090,Space Western,test
+817275,Hard Science Fiction,train
+106257,Soft Science Fiction,train
+305100,Survival,train
+801413,Philosophical Fiction,train
+869766,Anthology,train
+546603,Futuristic,test
+702326,Religious Fiction,train
+978172,Military Fiction,test
+888318,Nautical Fiction,train
+285073,Alternate Dimension,train
+444471,Psychological Horror,train
+16297,Domestic Fiction,val
+672831,Coming-of-Middle-Age,train
+193408,Medical Mystery,train
+258279,Existential Drama,train
+873537,Detective Fiction,train
+734305,Workplace Drama,train
+36632,Spy Fiction,test
+530205,Technological Thriller,val
+967209,Romantic Fantasy,train
+512262,Time-Loop,train
+997981,Generation Gap,train
+316142,Political Satire,train
+26550,Supernatural Drama,train
+144696,Mythic Fiction,train
+468521,Evolutionary Fiction,train
+363826,Dreamlike,train
+737632,Philosophical Comedy,val
+987253,Supernatural Comedy,train
+901534,Animal Fantasy,test
+765655,Quantum Fiction,train
+113781,Multiverse,train
+771723,Artificial Intelligence,train
+862586,Mystery Thriller,train
+219395,Regency Romance,test
+977998,Space Thriller,test
+45553,Apocalyptic Comedy,train
+365527,Virtual Reality,train
+34122,Suburban Drama,test
+850997,Magical Girl,train
+726405,War Comedy,val
+248645,Space Exploration,train
+611867,Steampunk Fantasy,train
+223660,Noir Comedy,test
+13877,Social Commentary,train
+395500,Techno-Mystery,train
+979918,Science Fiction,train
+251770,Fantasy,train
+88568,Mystery,train
+44446,Historical Adventure,train
+128027,Thriller,train
+853891,Historical Fiction,train
+202320,Adventure,train
+73295,Horror,train
+151105,Comedy,train
+223684,Crime,train
+165933,Dystopian,train
+352800,Cyberpunk,train
+824206,Steampunk,train
+612955,Post-Apocalyptic,train
+588420,Fairy Tale,train
+360433,Mythology,train
+81749,Western,train
+595830,War,train
+600705,Espionage,train
+496784,Superhero,train
+263715,Slice of Life,train
+309154,Magical Realism,train
+458415,Alternate History,train
+764469,Time Travel,train
+493737,Paranormal,train
+300395,Urban Fantasy,train
+171418,Satire,train
+540587,Political Drama,test
+103830,Coming-of-Age,train
+959077,Family Drama,test
+205290,Space Opera,train
+548930,Apocalyptic,train
+21861,Noir,train
+380456,Folklore,train
+120107,Legal Drama,train
+114407,Sports,train
+59322,Humor,train
+76133,Biographical,train
+201455,Psychological Thriller,val
+865312,Medical Drama,test
+336641,Historical Adventure,train
+183359,Disaster,train
+869376,Inspirational,train
+236012,Gothic,train
+476966,Experimental,train
+448303,Artistic Drama,val
+643942,Animal Fiction,train
+85293,Environmental,train
+695102,Techno-Thriller,train
+694667,Alternate Reality,val
+513960,Utopian,train
+675981,Mystery Comedy,test
+11542,Historical Romance,test
+247278,Space Western,train
+217250,Hard Science Fiction,train
+485660,Soft Science Fiction,train
+881339,Survival,val
+533459,Philosophical Fiction,train
+471476,Anthology,train
+511311,Futuristic,train
+563843,Religious Fiction,train
+689724,Military Fiction,train
+558434,Nautical Fiction,train
+498296,Alternate Dimension,val
+236878,Psychological Horror,train
+778830,Domestic Fiction,train
+811674,Coming-of-Middle-Age,train
+99090,Medical Mystery,train
+254530,Existential Drama,train
+606670,Detective Fiction,train
+45335,Workplace Drama,train
+899881,Spy Fiction,train
+843566,Technological Thriller,train
+678582,Romantic Fantasy,train
+161200,Time-Loop,train
+988621,Generation Gap,train
+301571,Political Satire,val
+532029,Supernatural Drama,val
+12929,Mythic Fiction,train
+33617,Evolutionary Fiction,train
+698364,Dreamlike,train
+295944,Philosophical Comedy,train
+319092,Supernatural Comedy,train
+506025,Animal Fantasy,train
+795875,Quantum Fiction,train
+841403,Multiverse,val
+94981,Artificial Intelligence,train
+382840,Mystery Thriller,test
+490046,Regency Romance,train
+658715,Space Thriller,train
+832763,Apocalyptic Comedy,train
+925318,Virtual Reality,train
+725243,Suburban Drama,val
+824272,Magical Girl,train
+904390,War Comedy,test
+484225,Space Exploration,train
+404702,Steampunk Fantasy,train
+376412,Noir Comedy,train
+845748,Social Commentary,train
+406007,Techno-Mystery,train
+499422,Science Fiction,train
+308506,Fantasy,train
+111926,Mystery,train
+320505,Historical Adventure,train
+407058,Thriller,train
+526088,Historical Fiction,train
+154610,Adventure,train
+58374,Horror,train
+206892,Comedy,train
+212456,Crime,test
+203378,Dystopian,train
+584681,Cyberpunk,train
+860431,Steampunk,train
+758763,Post-Apocalyptic,train
+930922,Fairy Tale,test
+616668,Mythology,train
+876737,Western,train
+605063,War,train
+751998,Espionage,train
+905305,Superhero,train
+209642,Slice of Life,train
+586384,Magical Realism,train
+887314,Alternate History,train
+584500,Time Travel,train
+139909,Paranormal,test
+808229,Urban Fantasy,train
+16661,Satire,train
+672269,Political Drama,train
+203621,Coming-of-Age,train
+918147,Family Drama,train
+579334,Space Opera,train
+947343,Apocalyptic,train
+766475,Noir,train
+211457,Folklore,train
+335949,Legal Drama,train
+629840,Sports,train
+101023,Humor,train
+720083,Biographical,train
+800612,Psychological Thriller,train
+672147,Medical Drama,train
+887635,Historical Adventure,train
+107692,Disaster,train
+958614,Inspirational,train
+279745,Gothic,train
+526249,Experimental,test
+484128,Artistic Drama,test
+894643,Animal Fiction,train
+51720,Environmental,train
+472776,Techno-Thriller,train
+339565,Alternate Reality,train
+259256,Utopian,val
+944184,Mystery Comedy,train
+714469,Historical Romance,train
+151441,Space Western,train
+186220,Hard Science Fiction,val
+897523,Soft Science Fiction,test
+150651,Survival,train
+199273,Philosophical Fiction,train
+877799,Anthology,train
+781149,Futuristic,train
+92139,Religious Fiction,train
+518196,Military Fiction,train
+780848,Nautical Fiction,train
+755842,Alternate Dimension,train
+833906,Psychological Horror,train
+238921,Domestic Fiction,train
+636210,Coming-of-Middle-Age,train
+575049,Medical Mystery,train
+825177,Existential Drama,train
+180669,Detective Fiction,train
+521603,Workplace Drama,train
+675515,Spy Fiction,val
+985024,Technological Thriller,train
+302469,Romantic Fantasy,test
+45171,Time-Loop,train
+494042,Generation Gap,train
+235750,Political Satire,train
+700030,Supernatural Drama,test
+837724,Mythic Fiction,train
+828690,Evolutionary Fiction,train
+971975,Dreamlike,train
+305099,Philosophical Comedy,train
+349613,Supernatural Comedy,train
+786418,Animal Fantasy,train
+687787,Quantum Fiction,train
+188676,Multiverse,train
+573906,Artificial Intelligence,train
+900460,Mystery Thriller,train
+690484,Regency Romance,train
+615527,Space Thriller,train
+74895,Apocalyptic Comedy,train
+566824,Virtual Reality,train
+514593,Suburban Drama,train
+567390,Magical Girl,test
+744283,War Comedy,train
+742423,Space Exploration,test
+639382,Steampunk Fantasy,train
+942519,Noir Comedy,train
+177719,Social Commentary,train
+924058,Techno-Mystery,train
+968752,Science Fiction,train
+567583,Fantasy,train
+889582,Mystery,test
+879709,Historical Adventure,train
+950130,Thriller,train
+171189,Historical Fiction,train
+2219,Adventure,train
+139464,Horror,train
+427921,Comedy,val
+538337,Crime,train
+804144,Dystopian,train
+319739,Cyberpunk,train
+281292,Steampunk,val
+318979,Post-Apocalyptic,train
+420683,Fairy Tale,train
+996094,Mythology,train
+812837,Western,train
+313673,War,train
+997420,Espionage,train
+975509,Superhero,train
+922469,Slice of Life,train
+189780,Magical Realism,train
+173156,Alternate History,train
+687889,Time Travel,train
+776721,Paranormal,train
+928579,Urban Fantasy,train
+664950,Satire,train
+294687,Political Drama,train
+833537,Coming-of-Age,test
+15721,Family Drama,train
+656166,Space Opera,train
+836248,Apocalyptic,train
+199878,Noir,train
+887419,Folklore,test
+278291,Legal Drama,train
+181212,Sports,train
+252277,Humor,train
+833361,Biographical,train
+428787,Psychological Thriller,train
+895363,Medical Drama,train
+989888,Historical Adventure,test
+854164,Disaster,train
+117194,Inspirational,train
+754521,Gothic,train
+60322,Experimental,val
+701355,Artistic Drama,train
+266179,Animal Fiction,train
+956463,Environmental,train
+256812,Techno-Thriller,train
+622247,Alternate Reality,train
+778330,Utopian,train
+630879,Mystery Comedy,train
+269339,Historical Romance,train
+119061,Space Western,train
+273681,Hard Science Fiction,train
+662804,Soft Science Fiction,train
+533031,Survival,train
+357896,Philosophical Fiction,train
+587007,Anthology,test
+630877,Futuristic,train
+83346,Religious Fiction,val
+258672,Military Fiction,train
+446530,Nautical Fiction,train
+318275,Alternate Dimension,test
+172433,Psychological Horror,train
+917897,Domestic Fiction,train
+268298,Coming-of-Middle-Age,train
+397921,Medical Mystery,train
+558540,Existential Drama,train
+579533,Detective Fiction,train
+340385,Workplace Drama,train
+104516,Spy Fiction,train
+551089,Technological Thriller,train
+172574,Romantic Fantasy,train
+606596,Time-Loop,train
+168054,Generation Gap,train
+75108,Political Satire,test
+427288,Supernatural Drama,train
+594491,Mythic Fiction,train
+476899,Evolutionary Fiction,val
+251212,Dreamlike,val
+959200,Philosophical Comedy,train
+157222,Supernatural Comedy,train
+266814,Animal Fantasy,train
+379120,Quantum Fiction,train
+982848,Multiverse,train
+337955,Artificial Intelligence,test
+553875,Mystery Thriller,train
+478872,Regency Romance,train
+780555,Space Thriller,train
+169099,Apocalyptic Comedy,train
+215243,Virtual Reality,train
+682677,Suburban Drama,train
+611122,Magical Girl,train
+573823,War Comedy,train
+962250,Space Exploration,train
+283781,Steampunk Fantasy,val
+630450,Noir Comedy,train
+531374,Social Commentary,val
+785082,Techno-Mystery,val
+331172,Science Fiction,train
+555818,Fantasy,train
+251638,Mystery,train
+970247,Historical Adventure,val
+891965,Thriller,train
+204942,Historical Fiction,val
+828589,Adventure,train
+471783,Horror,train
+992366,Comedy,train
+91005,Crime,train
+657922,Dystopian,train
+983207,Cyberpunk,val
+337040,Steampunk,train
+660563,Post-Apocalyptic,train
+828130,Fairy Tale,train
+858229,Mythology,test
+367786,Western,train
+811461,War,train
+854947,Espionage,test
+91114,Superhero,test
+449407,Slice of Life,val
+8325,Magical Realism,train
+410509,Alternate History,train
+196204,Time Travel,test
+756026,Paranormal,train
+909204,Urban Fantasy,train
+494795,Satire,train
+662692,Political Drama,train
+464649,Coming-of-Age,train
+495199,Family Drama,train
+188157,Space Opera,val
+393194,Apocalyptic,val
+914871,Noir,val
+859047,Folklore,train
+321707,Legal Drama,train
+118780,Sports,test
+22929,Humor,val
+409219,Biographical,train
+216737,Psychological Thriller,test
+953845,Medical Drama,train
+600012,Historical Adventure,train
+592388,Disaster,train
+726465,Inspirational,test
+791443,Gothic,val
+118848,Experimental,train
+980426,Artistic Drama,train
+917964,Animal Fiction,train
+571386,Environmental,train
+54842,Techno-Thriller,train
+588995,Alternate Reality,train
+496954,Utopian,train
+822981,Mystery Comedy,train
+438183,Historical Romance,train
+796325,Space Western,train
+599016,Hard Science Fiction,train
+441294,Soft Science Fiction,train
+303411,Survival,test
+258973,Philosophical Fiction,train
+610670,Anthology,train
+258750,Futuristic,train
+651032,Religious Fiction,train
+349093,Military Fiction,train
+55029,Nautical Fiction,val
+502507,Alternate Dimension,train
+801004,Psychological Horror,train
+972362,Domestic Fiction,train
+540592,Coming-of-Middle-Age,test
+165514,Medical Mystery,val
+366724,Existential Drama,val
+159792,Detective Fiction,train
+351068,Workplace Drama,train
+528326,Spy Fiction,train
+405131,Technological Thriller,train
+886999,Romantic Fantasy,train
+871634,Time-Loop,train
+422848,Generation Gap,val
+199302,Political Satire,train
+277755,Supernatural Drama,train
+706943,Mythic Fiction,train
+482664,Evolutionary Fiction,train
+652914,Dreamlike,train
+816358,Philosophical Comedy,train
+937554,Supernatural Comedy,test
+147197,Animal Fantasy,train
+134684,Quantum Fiction,val
+759561,Multiverse,train
+377725,Artificial Intelligence,train
+804185,Mystery Thriller,train
+718025,Regency Romance,val
+790647,Space Thriller,train
+200828,Apocalyptic Comedy,train
+529423,Virtual Reality,test
+637435,Suburban Drama,train
+461264,Magical Girl,val
+617904,War Comedy,train
+636968,Space Exploration,train
+15600,Steampunk Fantasy,train
+141782,Noir Comedy,train
+268128,Social Commentary,train
+229314,Techno-Mystery,train
+661488,Science Fiction,train
+378143,Fantasy,train
+142067,Mystery,train
+632633,Historical Adventure,train
+355585,Thriller,train
+983437,Historical Fiction,train
+874340,Adventure,train
+647813,Horror,train
+740528,Comedy,train
+794662,Crime,train
+616953,Dystopian,train
+481003,Cyberpunk,train
+244736,Steampunk,train
+341266,Post-Apocalyptic,train
+768600,Fairy Tale,train
+737363,Mythology,train
+828885,Western,train
+450273,War,train
+70710,Espionage,val
+720178,Superhero,val
+745385,Slice of Life,train
+185870,Magical Realism,train
+52346,Alternate History,train
+523159,Time Travel,train
+831189,Paranormal,train
+14444,Urban Fantasy,train
+862766,Satire,val
+561898,Political Drama,train
+738701,Coming-of-Age,train
+935249,Family Drama,train
+308589,Space Opera,test
+884823,Apocalyptic,train
+919144,Noir,train
+806974,Folklore,train
+150289,Legal Drama,train
+957874,Sports,train
+113796,Humor,train
+623454,Biographical,train
+794666,Psychological Thriller,train
+398709,Medical Drama,train
+853098,Historical Adventure,train
+221511,Disaster,val
+79583,Inspirational,train
+715624,Gothic,test
+604429,Experimental,train
+915704,Artistic Drama,train
+226189,Animal Fiction,train
+173546,Environmental,train
+833610,Techno-Thriller,train
+423229,Alternate Reality,train
+503729,Utopian,train
+297638,Mystery Comedy,val
+513453,Historical Romance,train
+22450,Space Western,val
+293725,Hard Science Fiction,train
+164732,Soft Science Fiction,train
+641918,Survival,train
+59650,Philosophical Fiction,test
+705331,Anthology,val
+2591,Futuristic,train
+47000,Religious Fiction,train
+607402,Military Fiction,val
+623181,Nautical Fiction,train
+506051,Alternate Dimension,train
+476006,Psychological Horror,train
+866893,Domestic Fiction,train
+428172,Coming-of-Middle-Age,train
+366739,Medical Mystery,train
+125976,Existential Drama,train
+557098,Detective Fiction,val
+86025,Workplace Drama,train
+973956,Spy Fiction,train
+304227,Technological Thriller,train
+665628,Romantic Fantasy,train
+732016,Time-Loop,val
+245230,Generation Gap,train
+611862,Political Satire,train
+557335,Supernatural Drama,train
+491242,Mythic Fiction,train
+594510,Evolutionary Fiction,train
+961180,Dreamlike,train
+928789,Philosophical Comedy,train
+845340,Supernatural Comedy,val
+365936,Animal Fantasy,train
+386611,Quantum Fiction,test
+545785,Multiverse,test
+276776,Artificial Intelligence,train
+575239,Mystery Thriller,train
+121941,Regency Romance,train
+886711,Space Thriller,train
+645479,Apocalyptic Comedy,train
+761668,Virtual Reality,train
+615686,Suburban Drama,train
+195698,Magical Girl,train
+306753,War Comedy,train
+5669,Space Exploration,train
+694278,Steampunk Fantasy,train
+615467,Noir Comedy,train
+787792,Social Commentary,train
+201154,Techno-Mystery,train
+788500,Science Fiction,test
+130493,Fantasy,train
+468292,Mystery,train
+500117,Historical Adventure,train
+48105,Thriller,test
+110407,Historical Fiction,train
+23923,Adventure,train
+442196,Horror,train
+834422,Comedy,train
+179081,Crime,train
+808416,Dystopian,train
+649338,Cyberpunk,train
+86912,Steampunk,train
+992935,Post-Apocalyptic,train
+177773,Fairy Tale,train
+866302,Mythology,train
+113867,Western,train
+56413,War,train
+977256,Espionage,train
+354266,Superhero,train
+528724,Slice of Life,test
+710247,Magical Realism,test
+513612,Alternate History,val
+352666,Time Travel,train
+119880,Paranormal,train
+59952,Urban Fantasy,train
+845194,Satire,train
+140331,Political Drama,train
+416395,Coming-of-Age,train
+189231,Family Drama,train
+176006,Space Opera,train
+177017,Apocalyptic,train
+299978,Noir,train
+896637,Folklore,train
+859889,Legal Drama,train
+875593,Sports,train
+462524,Humor,train
+211396,Biographical,train
+670374,Psychological Thriller,train
+26776,Medical Drama,train
+665360,Historical Adventure,train
+995391,Disaster,train
+788226,Inspirational,train
+705478,Gothic,train
+242904,Experimental,train
+556409,Artistic Drama,train
+80574,Animal Fiction,val
+104693,Environmental,train
+969944,Techno-Thriller,val
+975337,Alternate Reality,train
+339885,Utopian,train
+620759,Mystery Comedy,train
+840991,Historical Romance,val
+154602,Space Western,train
+771740,Hard Science Fiction,train
+89985,Soft Science Fiction,train
+848533,Survival,train
+762203,Philosophical Fiction,train
+487585,Anthology,train
+983561,Futuristic,train
+754553,Religious Fiction,test
+3894,Military Fiction,train
+704387,Nautical Fiction,test
+146528,Alternate Dimension,train
+998783,Psychological Horror,test
+663357,Domestic Fiction,train
+765106,Coming-of-Middle-Age,val
+1789,Medical Mystery,train
+588128,Existential Drama,train
+308378,Detective Fiction,train
+638596,Workplace Drama,train
+755329,Spy Fiction,train
+534747,Technological Thriller,test
+168401,Romantic Fantasy,train
+939455,Time-Loop,train
+319464,Generation Gap,train
+465131,Political Satire,train
+187256,Supernatural Drama,train
+411772,Mythic Fiction,val
+413372,Evolutionary Fiction,train
+31953,Dreamlike,train
+975046,Philosophical Comedy,test
+610650,Supernatural Comedy,train
+338376,Animal Fantasy,train
+651505,Quantum Fiction,train
+368668,Multiverse,train
+396078,Artificial Intelligence,train
+387572,Mystery Thriller,train
+891788,Regency Romance,train
+844581,Space Thriller,train
+933775,Apocalyptic Comedy,train
+310623,Virtual Reality,train
+479352,Suburban Drama,train
+706746,Magical Girl,train
+288458,War Comedy,train
+606858,Space Exploration,train
+154576,Steampunk Fantasy,test
+948393,Noir Comedy,train
+964868,Social Commentary,train
+831025,Techno-Mystery,train
+734908,Science Fiction,train
+961666,Fantasy,test
+533303,Mystery,train
+335314,Historical Adventure,train
+80251,Thriller,val
+701443,Historical Fiction,test
+97512,Adventure,train
+552359,Horror,val
+286480,Comedy,train
+77278,Crime,train
+806796,Dystopian,train
+443109,Cyberpunk,train
+688927,Steampunk,test
+969822,Post-Apocalyptic,train
+461804,Fairy Tale,val
+439674,Mythology,train
+452488,Western,train
+166845,War,train
+90115,Espionage,train
+710800,Superhero,train
+984293,Slice of Life,train
+288748,Magical Realism,train
+390933,Alternate History,train
+175866,Time Travel,train
+642739,Paranormal,train
+359094,Urban Fantasy,train
+917485,Satire,train
+810884,Political Drama,train
+403205,Coming-of-Age,train
+352251,Family Drama,train
+313112,Space Opera,train
+64414,Apocalyptic,test
+228442,Noir,train
+416623,Folklore,train
+957704,Legal Drama,train
+509386,Sports,train
+896668,Humor,train
+15638,Biographical,val
+119315,Psychological Thriller,train
+401854,Medical Drama,val
+783503,Historical Adventure,val
+82963,Disaster,test
+571525,Inspirational,train
+173873,Gothic,train
+191474,Experimental,train
+939362,Artistic Drama,train
+915274,Animal Fiction,test
+307829,Environmental,train
+71620,Techno-Thriller,train
+673610,Alternate Reality,train
+635663,Utopian,test
+764757,Mystery Comedy,train
+365812,Historical Romance,train
+577686,Space Western,train
+204600,Hard Science Fiction,train
+780246,Soft Science Fiction,val
+613059,Survival,train
+773005,Philosophical Fiction,train
+329622,Anthology,train
+62051,Futuristic,train
+955225,Religious Fiction,train
+113548,Military Fiction,train
+560800,Nautical Fiction,train
+774128,Alternate Dimension,train
+836024,Psychological Horror,val
+944938,Domestic Fiction,train
+762868,Coming-of-Middle-Age,train
+637806,Medical Mystery,train
+854239,Existential Drama,test
+57985,Detective Fiction,train
+966267,Workplace Drama,test
+506286,Spy Fiction,train
+41405,Technological Thriller,train
+789489,Romantic Fantasy,train
+68052,Time-Loop,train
+568507,Generation Gap,test
+723776,Political Satire,train
+468071,Supernatural Drama,train
+400975,Mythic Fiction,train
+704453,Evolutionary Fiction,train
+794808,Dreamlike,train
+794386,Philosophical Comedy,train
+736115,Supernatural Comedy,train
+662254,Animal Fantasy,train
+414660,Quantum Fiction,train
+736179,Multiverse,train
+891147,Artificial Intelligence,val
+958073,Mystery Thriller,val
+587988,Regency Romance,train
+56702,Space Thriller,val
+317312,Apocalyptic Comedy,train
+77833,Virtual Reality,train
+638246,Suburban Drama,train
+52242,Magical Girl,train
+397513,War Comedy,train
+489018,Space Exploration,train
+689389,Steampunk Fantasy,train
+157117,Noir Comedy,train
+170613,Social Commentary,test
+850546,Techno-Mystery,train

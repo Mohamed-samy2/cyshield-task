@@ -1,0 +1,225 @@
+# Task 3: CPU deployment
+
+FastAPI service streaming over SSE, llama.cpp (GGUF, CPU) for the LLM, Qdrant for retrieval. One Compose file runs all three.
+
+```
+browser / client ──SSE──▶ api (FastAPI) ──▶ llama.cpp   Qwen3-4B-Instruct-2507 Q4_K_M + genre LoRA
+                            │  llama.cpp x2: bge-small and Granite reranker (GGUF)
+                            └──────────────▶ qdrant      hybrid dense + BM25
+```
+
+## Summary
+
+Everything runs on CPU, but **it is not fast**: a classification takes about 40 s and a chat answer 30 to 70 s on a 6-core laptop. Reading the prompt is what costs the time.
+
+| | GPU (tasks 1 and 2) | CPU (this deployment) |
+|---|---|---|
+| classification time | about 2 s | about 40 s |
+| chat, first token (median) | 1 to 2 s | about 42 s |
+| classification accuracy, 100 test stories | 0.68 (4-bit), 0.64 (vLLM fp16) | CPU_ACCURACY |
+| retrieval, top story correct, 194 questions | 0.928 (bge-large) | 0.938 (bge-small) |
+
+The retrieval rows use different chunking, so they show that the smaller embedder lost nothing overall, not that it is better. Chat answer quality on CPU has **not** been measured.
+
+
+
+## Run
+
+Needs Docker with Compose, and `data/raw/1k_stories_100_genre.csv` is only needed for the benchmarks.
+
+```bash
+cd task3_cpu_deploy
+cp .env.example .env
+
+# 1. base model (2.5 GB)
+mkdir -p ../models/gguf ../models/hf
+curl -L -o ../models/gguf/qwen3-4b-instruct-2507-q4_k_m.gguf \
+  https://huggingface.co/yuko29hu/Qwen3-4B-Instruct-2507-Q4_K_M-GGUF/resolve/ec3821c4a649ff0e21ea755fa0e78ec9d93e7f0a/qwen3-4b-instruct-2507-q4_k_m.gguf
+echo "01217501dd8c6741c544c32eb0d18b08e27b95475e1270e955da707fa2821e2c  ../models/gguf/qwen3-4b-instruct-2507-q4_k_m.gguf" | sha256sum -c
+
+# 2. genre LoRA -> GGUF
+export/convert_lora.sh
+
+# 3. build the collection (the embedding and reranking models download on first start)
+docker compose --profile tools build ingest
+docker compose --profile tools run --rm ingest
+
+# 4. serve
+docker compose up -d --build --wait     # UI at http://localhost:8000, docs at /docs
+curl http://localhost:8000/api/health
+```
+
+Ports are bound to localhost only: API 8000, Qdrant 6335 (6333 is left to task 1). The collection lives in the `story-task3_qdrant-data` volume. If your user id is not 1000, set `APP_UID` and `APP_GID`.
+
+Local dev: `uv sync && uv run pytest`.
+
+## API
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/chat` `{question, history[]}` | SSE stream: `tool`, `token`, `source`, `done`, `error` |
+| `POST /api/classify` `{story}` | `{genre, confidence}` (LoRA on, output restricted to the 99 genres) |
+| `GET /api/health` | 200 if llama.cpp and the collection answer, else 503 |
+
+The chat is stateless. The history a client sends back holds only each question and its final answer: no tool calls, no tool results, and no text written before a tool call (a client drops the tokens it has when a `tool` event arrives). Within one turn the tool messages stay, so the model sees the results.
+
+## How it works
+
+| Step | Choice |
+|---|---|
+| LLM | Qwen3-4B-Instruct-2507, Q4_K_M, the base model of the adapter |
+| Adapter | `models/adapter/genre-lora`, converted to an f16 GGUF (64 MB). Chosen per request by scale: chat 0 (base model), classify 1 |
+| Classify prompt | System prompt, user template, label list and the 4096-token truncation are read from the adapter's `classifier_config.json`; a GBNF grammar restricts the output to the labels |
+| Retrieval | Task 1's decisions: repeated paragraphs removed, `section` chunks with chapter headings, 15 dense + 15 BM25 candidates fused with RRF, the best 8 reranked, 5 kept, the top one with its neighbours |
+| Embedder | `ChristianAzinn/bge-small-en-v1.5-gguf` (Q4_K_M measured; `.env.example` has Q8_0), query prefix, llama.cpp `--embeddings` |
+| Reranker | `Pauliehedron/granite-embedding-reranker-english-r2-GGUF` (Q4_K_M measured; `.env.example` has F16), llama.cpp `--reranking` |
+| First question | A tool call is required (`tool_choice=required`), so it is never answered from memory |
+
+`best_adapter/genre` and `genre-lora/genre` are byte-identical (same MD5 for weights and config). The notebook saves the best validation epoch to `best_adapter`, reloads it, and exports it as `genre-lora` with the tokenizer and `classifier_config.json`; `genre-lora` is used.
+
+### CPU optimizations
+
+| Technique | What it does | Measured effect |
+|---|---|---|
+| Q4_K_M quantization of the LLM | 4-bit weights, 2.5 GB on disk | makes CPU serving possible; accuracy above |
+| GGUF and llama.cpp for every model | no image contains torch | small images and memory use |
+| One LLM for both tasks | the genre LoRA (64 MB) is switched on per request | no second model in RAM; no speed cost (table below) |
+| `--no-repack` | keeps one copy of the weights | 0.3 GiB instead of 2.1 GiB, same speed |
+| q4_0 KV cache, flash attention | smaller attention cache | same speed as q8_0; accuracy effect not measured on its own |
+| Prompt caching | the system prompt and tool definitions are not re-read | follow-up reads can be 24 to 52 tokens instead of 500 or more |
+| Lighter retrieval | 15 candidates, 8 reranked, 1 expanded, Q4 embedder and reranker | search 1144 ms to 908 ms, same top-1 accuracy |
+| Shorter prompts | 5 stories per genre page, tool text capped per turn (`TOOL_BUDGET_CHARS`) | not measured on its own |
+| One request at a time (`LLAMA_PARALLEL=1`) | requests queue instead of sharing the CPU | overlapping requests had slowed writing to as little as 0.7 tokens/s |
+| Grammar-constrained classification | the output can only be a genre name | about 3 tokens to generate |
+| Token streaming (SSE) | the answer appears as it is written | helps only after the prompts are read |
+
+
+## Latency
+
+### How it was measured
+
+- **Machine:** Intel i7-10750H (6 cores, 12 threads), WSL2 with 10 GB RAM, no GPU.
+- **Settings:** `LLAMA_CTX=6144`, `LLAMA_THREADS=6`, `LLAMA_PARALLEL=1`, q4_0 KV cache, `mmap`, `LLAMA_CACHE_RAM_MB=512`, `LLAMA_MEM_LIMIT=4g`, `TOOL_BUDGET_CHARS=3000`, `MAX_HISTORY_CHARS=4000`, `LLM_MAX_TOKENS=1024`, Q4_K_M embedder and reranker. `.env.example` has other defaults.
+- **Method:** requests through the API, one at a time. Chat time runs from sending the question to the first token of the final answer, and to the end of the stream.
+
+### Results
+
+A small sample: two stories of median length and four questions.
+
+| request | runs (seconds) | median |
+|---|---|---|
+| classification (about 1,220 tokens) | 39.4, 43.3 | 41 |
+| chat, first token | 55.9, 43.5, 41.3, 29.1 | 42 |
+| chat, full answer | 57.2, 44.8, 70.6, 30.3 | 51 |
+| search alone (embed, hybrid search, rerank; 194 queries) | p95 1.08 | 0.91 |
+
+CPU_LATENCY
+
+### Where the time goes
+
+Through the API, llama.cpp **read 20 to 37 tokens/s and wrote 7 to 8 tokens/s**. A classification reads about 1,220 tokens and writes 3, so nearly all of its time is reading. A chat answer reads several prompts of 500 to 800 tokens: one to choose a tool, one with the tool's results.
+
+llama.cpp alone, on a fixed 562-token prompt, changing one setting at a time:
+
+| setting | read, tokens/s | write, tokens/s |
+|---|---|---|
+| 6 threads, `--no-repack`, q4_0 KV | 44 to 50 | 10.0 to 10.4 |
+| without `--no-repack` | 42 to 44 | 10.2 to 10.4 |
+| 4 threads | 33 to 35 | 9.1 to 9.7 |
+| 8 threads | 41 to 43 | 9.7 to 9.9 |
+| 12 threads | 46 to 47 | 6.9 to 10.4 |
+| q8_0 KV | 42 to 44 | 10.0 to 10.6 |
+| LoRA loaded and applied | 45 to 46 | 9.8 to 9.9 |
+
+Six threads, one per physical core, is the right setting. No server option made a large difference.
+
+### Under load
+
+This load test ran **before** the retrieval and prompt changes, with other server settings. It has not been repeated.
+
+| users | first token, median | full answer, median | failed |
+|---|---|---|---|
+| 1 | 33 s | 63 s | 0 |
+| 2 | 60 s | 117 s | 0 |
+| 4 | 196 s | 230 s | 0 |
+| 8 | 363 s | 365 s | 2 requests: context size exceeded |
+
+One instance serves one user at a time. More users only lengthen the wait.
+
+## Accuracy against speed
+
+### Classification
+
+CPU_CLASSIFY
+
+The same adapter was trained on a 4-bit (bitsandbytes) base and runs here on a Q4_K_M base. These are different quantizations, so predictions can differ for some stories.
+
+Cutting long stories is faster but less accurate. On 22 test stories longer than 1,024 tokens:
+
+| story limit | correct | median time |
+|---|---|---|
+| 4,096 tokens (kept) | 17 of 22 | 55 s |
+| 1,024 tokens | 15 of 22 | 36 s |
+
+That test ran with the earlier settings. The limit stays at 4,096; 22 stories are too few to size the loss precisely.
+
+### Retrieval
+
+194 questions from the Task 1 test set:
+
+| setup | hit@1 | hit@5 | nDCG@10 | search, median |
+|---|---|---|---|---|
+| before tuning: 25 candidates, 10 reranked | 0.938 | 0.959 | 0.950 | 1144 ms |
+| **current: 15 candidates, 8 reranked** | **0.938** | **0.959** | **0.950** | **908 ms** |
+| without the reranker (measured before tuning) | 0.809 | 0.954 | 0.895 | 28 ms |
+
+The reranker stays. It costs under 1 s of a 40 s answer and puts the right story first far more often. The collection was not rebuilt for the current measurement. Expanding only the top hit gives the model less surrounding text; its effect on answers is not measured.
+
+## Resources
+
+| container | memory seen | limit |
+|---|---|---|
+| llama | 0.4 to 0.5 GiB, plus the 2.5 GB model in the page cache | 4 GB |
+| api | 115 to 140 MiB | 512 MiB |
+| qdrant | 130 to 250 MiB | 768 MiB |
+| reranker | 70 to 170 MiB | 1 GiB |
+| embedder | 20 to 50 MiB | 512 MiB |
+
+- **CPU:** about 6 cores busy while the LLM works, close to idle otherwise.
+- **RAM:** plan for 8 GB. **Disk:** 2.6 GB of LLM files, plus the small models, images and index.
+- **What went wrong:** `mmap+mlock`, a 4 GB prompt cache and a 6 GB limit on this 10 GB machine, with development tools also running, got `llama-server` killed for lack of memory. Use `mlock` and a large cache only with RAM to spare.
+
+## Deployment
+
+**In place:** Compose with pinned images and pinned model files, health checks, automatic restarts, memory limits, settings in `.env`, and interfaces for swapping the LLM server or vector database.
+
+**Needed before production:**
+
+- **Access:** ports are bound to localhost and there is no authentication. Put a reverse proxy with TLS, authentication and rate limits in front.
+- **Queueing:** cap the queue and answer "busy" early, as waits grow with every user.
+- **Errors:** when `llama-server` dies or times out, the API returns HTTP 500. It should return 503 with a retry hint.
+- **Scaling:** the API keeps no chat state, so run more `llama-server` instances behind a load balancer, each with its own cores, sharing one Qdrant. Threads beyond the physical cores do not help.
+- **Monitoring:** request latency, queue length, tokens per second, memory and restarts.
+- **Updates:** rebuild the collection with `ingest` when the data or embedder changes (it deletes the old one first, so build into a new collection for no downtime).
+
+## If latency had to be much lower
+
+Time is roughly `tokens read / read speed + tokens written / write speed`, so there are several levers. None of these has been measured.
+
+1. **Read less.** A smaller tool budget, fewer search results, and dropping the forced tool call when the answer is already in the history.
+2. **Use a smaller model.** A 1 to 2 billion parameter model should be a few times faster. It needs a new adapter, and both tasks must be re-tested.
+3. **Classify without an LLM.** A classifier on the embeddings would answer in under a second. Its accuracy is unknown.
+4. **Use better hardware.** A server CPU with more memory channels and AVX-512 or AMX would read and write faster.
+
+**The limit:** with this model on this CPU, a 1,220-token classification cannot go much below 27 s, which is 1,220 tokens at the best measured 45 tokens/s. Getting to a few seconds needs a different model or different hardware.
+
+## Where to change things
+
+| To change | Edit |
+|---|---|
+| Any setting (URLs, model files, threads, limits) | `.env` (see `.env.example`), `src/story_api/config.py` |
+| LLM backend (vLLM, Ollama, hosted) | implement `LLMClient` in `src/story_api/llm/`, switch `build_llm` |
+| Chat prompt | `src/story_api/prompts/chat_system.md` |
+| Add or edit a tool | `src/story_api/tools/` (`Tool` subclass, list it in `build_tools`) |
+| Vector DB, embedder, reranker | `src/story_api/vectordb/` |
+| Chat loop / classifier logic | `src/story_api/services/` |

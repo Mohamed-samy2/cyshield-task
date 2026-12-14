@@ -1,0 +1,9 @@
+,mean,mean,median,median,p95,p95,
+,ttft_s,total_s,ttft_s,total_s,ttft_s,total_s,runs
+request,,,,,,,
+LLM (base),1.273,1.358,1.172,1.254,2.622,2.71,30
+LLM + adapter (classifier),1.856,2.043,1.772,1.955,3.69,3.92,30
+chatbot: story by id,2.12,6.856,1.416,6.153,4.237,8.984,5
+chatbot: story by title,2.333,9.309,1.505,8.481,4.823,11.798,5
+chatbot: genre,1.422,6.649,1.307,6.534,1.771,6.998,5
+chatbot: search,1.796,3.666,1.797,3.666,1.805,3.673,5

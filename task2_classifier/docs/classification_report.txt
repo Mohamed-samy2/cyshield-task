@@ -1,0 +1,105 @@
+                         precision    recall  f1-score   support
+
+              Adventure       1.00      1.00      1.00         1
+    Alternate Dimension       1.00      1.00      1.00         1
+      Alternate History       1.00      1.00      1.00         1
+      Alternate Reality       0.00      0.00      0.00         1
+         Animal Fantasy       1.00      1.00      1.00         1
+         Animal Fiction       0.00      0.00      0.00         1
+              Anthology       0.50      1.00      0.67         1
+            Apocalyptic       0.00      0.00      0.00         1
+     Apocalyptic Comedy       1.00      1.00      1.00         1
+Artificial Intelligence       1.00      1.00      1.00         1
+         Artistic Drama       0.00      0.00      0.00         1
+           Biographical       1.00      1.00      1.00         1
+                 Comedy       0.50      1.00      0.67         1
+          Coming-of-Age       1.00      1.00      1.00         1
+   Coming-of-Middle-Age       1.00      1.00      1.00         1
+                  Crime       0.50      1.00      0.67         1
+              Cyberpunk       1.00      1.00      1.00         1
+      Detective Fiction       0.00      0.00      0.00         1
+               Disaster       1.00      1.00      1.00         1
+       Domestic Fiction       1.00      1.00      1.00         1
+              Dreamlike       1.00      1.00      1.00         1
+              Dystopian       1.00      1.00      1.00         1
+          Environmental       1.00      1.00      1.00         1
+              Espionage       0.00      0.00      0.00         1
+   Evolutionary Fiction       1.00      1.00      1.00         1
+      Existential Drama       1.00      1.00      1.00         1
+           Experimental       0.00      0.00      0.00         1
+             Fairy Tale       0.00      0.00      0.00         1
+           Family Drama       1.00      1.00      1.00         1
+                Fantasy       0.00      0.00      0.00         1
+               Folklore       1.00      1.00      1.00         1
+             Futuristic       0.50      1.00      0.67         1
+         Generation Gap       1.00      1.00      1.00         1
+                 Gothic       1.00      1.00      1.00         1
+   Hard Science Fiction       0.00      0.00      0.00         1
+   Historical Adventure       1.00      0.50      0.67         2
+     Historical Fiction       0.50      1.00      0.67         1
+     Historical Romance       1.00      1.00      1.00         1
+                 Horror       0.00      0.00      0.00         1
+                  Humor       0.00      0.00      0.00         1
+          Inspirational       1.00      1.00      1.00         1
+            Legal Drama       1.00      1.00      1.00         1
+           Magical Girl       1.00      1.00      1.00         1
+        Magical Realism       0.50      1.00      0.67         1
+          Medical Drama       1.00      1.00      1.00         1
+        Medical Mystery       1.00      1.00      1.00         1
+       Military Fiction       1.00      1.00      1.00         1
+             Multiverse       1.00      1.00      1.00         1
+                Mystery       0.50      1.00      0.67         1
+         Mystery Comedy       1.00      1.00      1.00         1
+       Mystery Thriller       0.00      0.00      0.00         1
+         Mythic Fiction       0.50      1.00      0.67         1
+              Mythology       1.00      1.00      1.00         1
+       Nautical Fiction       1.00      1.00      1.00         1
+                   Noir       0.00      0.00      0.00         1
+            Noir Comedy       1.00      1.00      1.00         1
+             Paranormal       1.00      1.00      1.00         1
+   Philosophical Comedy       0.00      0.00      0.00         1
+  Philosophical Fiction       0.50      1.00      0.67         1
+        Political Drama       1.00      1.00      1.00         1
+       Political Satire       1.00      1.00      1.00         1
+       Post-Apocalyptic       1.00      1.00      1.00         1
+   Psychological Horror       0.00      0.00      0.00         1
+ Psychological Thriller       0.00      0.00      0.00         1
+        Quantum Fiction       1.00      1.00      1.00         1
+        Regency Romance       1.00      1.00      1.00         1
+      Religious Fiction       0.00      0.00      0.00         1
+       Romantic Fantasy       0.00      0.00      0.00         1
+                 Satire       0.00      0.00      0.00         1
+        Science Fiction       0.00      0.00      0.00         1
+          Slice of Life       0.00      0.00      0.00         1
+      Social Commentary       0.00      0.00      0.00         1
+   Soft Science Fiction       0.00      0.00      0.00         1
+      Space Exploration       1.00      1.00      1.00         1
+            Space Opera       0.50      1.00      0.67         1
+         Space Thriller       0.00      0.00      0.00         1
+          Space Western       1.00      1.00      1.00         1
+                 Sports       0.50      1.00      0.67         1
+            Spy Fiction       0.00      0.00      0.00         1
+              Steampunk       0.00      0.00      0.00         1
+      Steampunk Fantasy       0.33      1.00      0.50         1
+         Suburban Drama       1.00      1.00      1.00         1
+              Superhero       1.00      1.00      1.00         1
+    Supernatural Comedy       0.50      1.00      0.67         1
+     Supernatural Drama       0.00      0.00      0.00         1
+               Survival       1.00      1.00      1.00         1
+         Techno-Mystery       0.00      0.00      0.00         1
+        Techno-Thriller       0.33      1.00      0.50         1
+ Technological Thriller       1.00      1.00      1.00         1
+               Thriller       0.00      0.00      0.00         1
+            Time Travel       0.50      1.00      0.67         1
+              Time-Loop       0.00      0.00      0.00         1
+          Urban Fantasy       1.00      1.00      1.00         1
+                Utopian       1.00      1.00      1.00         1
+        Virtual Reality       1.00      1.00      1.00         1
+                    War       1.00      1.00      1.00         1
+             War Comedy       1.00      1.00      1.00         1
+                Western       1.00      1.00      1.00         1
+        Workplace Drama       1.00      1.00      1.00         1
+
+              micro avg       0.70      0.68      0.69       100
+              macro avg       0.61      0.68      0.63       100
+           weighted avg       0.61      0.68      0.63       100

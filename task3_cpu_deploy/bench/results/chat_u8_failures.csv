@@ -1,0 +1,2 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,chat: HTTP headers,CatchResponseError('Context size has been exceeded.'),2,2026-12-12T15:56:10Z,2026-12-12T15:56:10Z
