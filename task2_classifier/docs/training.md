@@ -15,7 +15,7 @@ A LoRA adapter on the chatbot's own LLM, `Qwen/Qwen3-4B-Instruct-2507`, predicts
 
 ## 2. Data preparation
 
-The split is **stratified by genre** with seed 42, so every genre is in all three parts:
+The split is **stratified by genre** with seed 42, so every genre is in all three parts. With only 10 stories per genre, a plain random split could leave a genre with no training or no test story.
 
 ```python
 def stratified_split(frame, val_fraction, test_fraction, seed):
@@ -39,13 +39,27 @@ def stratified_split(frame, val_fraction, test_fraction, seed):
 
 The split is saved in [splits.csv](splits.csv).
 
-- **Input:** the raw story, cut at 4,096 tokens. No story is that long, so none is cut.
-- **Format:** a system prompt ("You are a story genre classifier. Reply with the genre name only."), then `Story:\n{story}\n\nGenre:`, with the genre name as the answer. The exact strings are saved with the adapter in `classifier_config.json`, which the CPU deployment reads.
+- **80 / 10 / 10:** training gets as many examples as possible while every genre keeps one story to choose the epoch (validation) and one to report (test). The cost is noisy per-genre scores.
+- **Macro F1 to choose the model:** it counts every genre equally.
+
+- **Input:** the raw story with no text cleaning, so the classifier takes a story as a user would give it. The limit of 4,096 tokens is above the longest story (3,677), so none is cut.
+- **Format:** a system prompt ("You are a story genre classifier. Reply with the genre name only."), then `Story:\n{story}\n\nGenre:`, with the genre name as the answer. The exact strings are saved with the adapter in `classifier_config.json`, which the CPU deployment reads, so training and serving use the same prompt. The short answer is all the model has to generate, and the loss is computed on it alone.
 
 ## 3. Model
 
 **[Qwen/Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507)**, the same model the [chatbot](../../task1_chatbot/docs/chatbot.md) uses, so **one model serves both tasks**. The chatbot runs the base model; classification switches the adapter on. LoRA leaves the base weights unchanged, and both tasks need only one set of weights in memory.
 
+### Why LoRA, and not the alternatives
+
+| method | why not |
+|---|---|
+| Prompting without training | measured: 0.11 accuracy |
+| Full fine-tuning | changes the weights the chatbot uses, needs far more GPU memory, and 800 stories are too few to train 4 billion parameters safely |
+| A separate small classifier (encoder, or embeddings with logistic regression) | a second model to train and serve. It was not tried, so its accuracy here is unknown |
+| A classification head on the LLM | tried on Qwen2.5-3B: 0.66, against 0.73 when the same model writes the genre name |
+| **LoRA that writes the genre name** (chosen) | base weights stay frozen, the adapter is small and can be switched on per request |
+
+The price of writing the name is that the model can write something that is not a genre.
 
 ### Models tried
 
@@ -63,26 +77,35 @@ The sections below describe the chosen model only.
 
 ## 4. LoRA
 
-The base model is loaded in 4-bit (NF4, QLoRA) to save memory. Only the small LoRA matrices are trained.
+The base model is loaded in 4-bit (NF4, QLoRA), which leaves room on one 16 GB T4 for training. Only the small LoRA matrices are trained.
 
-| setting | value | meaning |
-|---|---|---|
-| `lora_r` | 16 | width of the A and B matrices |
-| `lora_alpha` | 32 | scaling factor |
-| `lora_dropout` | 0.05 | dropout on the adapter's input |
-| adapted layers | `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` | attention and feed-forward projections of every layer |
-| trained parameters | 33,030,144 | 0.81% of the model |
+The values below are common starting values. **No hyperparameter search was run**, because one training run takes about 7 hours.
+
+| setting | value | meaning | why |
+|---|---|---|---|
+| `lora_r` | 16 | width of the A and B matrices | a middle size: room to separate 99 genres without a large adapter |
+| `lora_alpha` | 32 | scaling factor | twice the rank, a usual choice that strengthens the adapter's update |
+| `lora_dropout` | 0.05 | dropout on the adapter's input | light regularisation, as there are few examples per genre |
+| adapted layers | `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` | attention and feed-forward projections of every layer | genre depends on both what the model attends to and how it combines it |
+| trained parameters | 33,030,144 | 0.81% of the model | |
 
 
 ## 5. Training
 
-| setting | value |
+| setting | value | why |
+|---|---|---|
+| epochs | 7 (24 steps each) | enough to see the validation scores level off; the best epoch is kept |
+| batch size x gradient accumulation | 4 x 8 (32 effective) | a small batch fits the GPU, accumulation keeps the updates stable |
+| learning rate | 2e-4 | the usual range for LoRA |
+| schedule | cosine, 10% warm-up | starts gently and slows down at the end |
+| weight decay / gradient clipping | 0.01 / 1.0 | standard safeguards against large weights and unstable steps |
+| maximum example length | 2,048 tokens | raised from TRL's default of 1,024, which cuts off the genre; still too low (see below) |
+| precision | float16 | the T4 has no bfloat16 |
+| optimiser | AdamW | the usual choice for transformers |
+| seed | 42 | repeatable split and training |
+
+| result | value |
 |---|---|
-| epochs | 7 (24 steps each) |
-| batch size x gradient accumulation | 4 x 8 (32 effective) |
-| learning rate | 2e-4, cosine schedule, 10% warm-up |
-| weight decay / gradient clipping | 0.01 / 1.0 |
-| seed | 42 |
 | GPU | Tesla T4 (Kaggle) |
 | **training time** | **418.3 minutes (about 7 hours)** |
 | **peak GPU memory** | **10.1 GB** |
@@ -175,10 +198,9 @@ Five story questions were answered with the adapter switched off, before and aft
 | Challenge | What was done |
 |---|---|
 | Very few examples per genre | Stratified split; macro metrics; best epoch chosen on validation |
-| Answers that are not a genre name | Fell from 25% to 3% with training. The CPU deployment restricts output to the 99 names with a grammar |
+| Answers that are not a genre name | Fell from 25% to 3% with training.  |
 | Overfitting after epoch 4 | Adapter chosen by validation macro F1, not the last epoch |
 | Limited GPU memory | 4-bit base model and gradient accumulation |
-| Moving to CPU | Adapter converted to GGUF. On 30 test stories it got 25 right (the GPU run got 21), giving the same answer on 22 |
 
 
 ## 11. Serving with the chatbot
@@ -239,7 +261,17 @@ Memory while serving:
 
 The adapter file is 132 MB, so serving both tasks costs far less memory than two models would.
 
-## 13. Results
+## 13. What I would do differently
+
+- **Keep all training stories.** Raise `max_length` above the longest story plus the prompt, so the roughly 40 dropped stories are used.
+- **Stop earlier.** Validation loss was lowest at epoch 4. Early stopping at 5 epochs would have saved about 2 hours.
+- **Restrict the output to the 99 names** in the GPU serving too, as the CPU deployment does, to remove invalid answers.
+- **Evaluate in the precision used for serving**, or serve on a 4-bit base, to close the gap between 0.68 and 0.64.
+- **Handle close genres.** Merge near-duplicates such as Espionage and Spy Fiction, or also report top-3 accuracy.
+- **Get more stories per genre.** Eight training examples is the main limit.
+- **Compare with a small encoder classifier**, and repeat the model trials over several splits, as 100 test stories cannot separate close results.
+
+## 14. Results
 
 A LoRA adapter on the chatbot's own LLM, `Qwen/Qwen3-4B-Instruct-2507`, predicts a story's genre.
 
