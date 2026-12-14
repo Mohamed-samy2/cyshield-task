@@ -190,3 +190,50 @@ Section 8 of the notebook runs [Locust](https://locust.io) against the vLLM serv
 - **The slowest answers slow down:** the answer's p95 total goes from 3.2 s to 7.8 s.
 
 The test loads the LLM server only, not search or reranking. vLLM caches repeated prompt prefixes and the test uses 4 questions, so the times are on the optimistic side.
+
+## 7. Answer quality (RAGAS)
+
+Section 9 of the notebook asks each answerable question of [test_set.json](../eval/test_set.json) in a fresh chat (188 questions) and scores the answers with [RAGAS](https://docs.ragas.io). Unanswerable questions are left out, as they have no reference answer.
+
+| metric | question it answers | score |
+|---|---|---|
+| Faithfulness | is every claim in the answer supported by the tool text? | 0.81 |
+| Context precision | are the useful passages ranked first? | 0.90 |
+| Context recall | does the tool text contain what the reference answer says? | 0.89 |
+| Factual correctness (F1) | do the claims in the answer match the reference answer? | 0.17 |
+
+**The judge is the same Qwen3-4B model that wrote the answers**, so it is grading itself. Read the scores as rough. Faithfulness could not be scored for 2 questions.
+
+By type of question:
+
+| type | questions | faithfulness | context precision | context recall | factual correctness |
+|---|---|---|---|---|---|
+| plot | 57 | 0.78 | 0.93 | 0.84 | 0.13 |
+| detail | 37 | 0.80 | 0.99 | 1.00 | 0.10 |
+| middle of a story | 27 | 0.85 | 0.96 | 1.00 | 0.15 |
+| end of a story | 26 | 0.85 | 0.87 | 0.96 | 0.17 |
+| theme | 12 | 0.85 | 0.92 | 0.83 | 0.29 |
+| two stories at once | 10 | 0.97 | 0.40 | 0.40 | 0.20 |
+| with typos | 10 | 0.48 | 0.70 | 0.70 | 0.43 |
+| genre | 3 | 1.00 | 1.00 | 1.00 | 0.39 |
+| story ID | 3 | 0.93 | 1.00 | 1.00 | 0.32 |
+| title | 3 | 1.00 | 0.83 | 1.00 | 0.22 |
+
+### Did it find the right story?
+
+A check that needs no judge: of the 185 questions that have an expected story,
+
+| answer | questions |
+|---|---|
+| names an expected story ID | 161 (87%) |
+| "I couldn't find that in the stories." | 13 |
+| names another story, or none | 11 |
+
+### What the scores say
+
+- **Retrieval mostly works:** context precision and recall are about 0.9.
+- **Two stories in one question is the weakest case** for retrieval (0.40).
+- **Questions with typos give the least faithful answers** (0.48), though only 10 were asked.
+- **Factual correctness is low partly because of how it is measured.** Of the 161 answers that name the right story, 98 scored 0. The reference answers are one short sentence, often with a name the question does not ask for. For "Survivors in an Appalachian town secretly strengthen their defences", the reference is "Lucas secretly fortifies New Haven", and the answer names the right story without saying "Lucas" or "New Haven". This was seen in examples; the 98 were not all reviewed.
+
+Summary: [qwen3_ragas_summary.csv](../eval/qwen3_ragas_summary.csv). Every question with its answer and scores: [qwen3_ragas_scores.csv](../eval/qwen3_ragas_scores.csv).
