@@ -22,3 +22,80 @@ id,genre,prediction,reference,confidence,seconds
 980681,Techno-Mystery,Techno-Thriller,Techno-Thriller,0.6309,46.41
 311269,Comedy,Comedy,Comedy,0.7669,44.92
 659262,Western,Western,Western,0.9966,13.53
+541891,Urban Fantasy,Urban Fantasy,Urban Fantasy,0.7872,40.08
+287146,Noir,Noir,Thriller,0.5977,69.98
+032281,Humor,Comedy,Comedy,0.8976,54.17
+836002,Biographical,Biographical,Biographical,0.9871,58.0
+178241,Environmental,Environmental,Environmental,0.9688,27.98
+671749,Techno-Thriller,Techno-Thriller,Techno-Thriller,0.5647,54.57
+232090,Space Western,Space Western,Space Western,0.8033,72.42
+546603,Futuristic,Science Fiction,Futuristic,0.6237,46.17
+978172,Military Fiction,Military Fiction,Military Fiction,0.9959,38.0
+036632,Spy Fiction,Spy Fiction,Espionage,0.6363,43.23
+901534,Animal Fantasy,Animal Fantasy,Animal Fantasy,0.9018,62.04
+219395,Regency Romance,Regency Romance,Regency Romance,0.966,38.92
+977998,Space Thriller,Space Thriller,Science Fiction,0.6786,37.16
+034122,Suburban Drama,Suburban Drama,Suburban Drama,0.876,49.09
+223660,Noir Comedy,Noir Comedy,Noir Comedy,0.954,81.48
+540587,Political Drama,Political Drama,Political Drama,0.8578,41.61
+959077,Family Drama,Family Drama,Family Drama,0.9642,71.38
+865312,Medical Drama,Medical Drama,Medical Drama,0.9997,68.32
+675981,Mystery Comedy,Mystery Comedy,Mystery Comedy,0.9098,43.63
+011542,Historical Romance,Historical Romance,Historical Romance,0.5029,47.54
+382840,Mystery Thriller,Thriller,Mystery,0.7929,64.86
+904390,War Comedy,War Comedy,War Comedy,0.9674,48.13
+212456,Crime,Crime,Crime,0.9934,65.42
+930922,Fairy Tale,Fantasy,Fantasy,0.7545,48.96
+139909,Paranormal,Paranormal,Paranormal,0.9511,33.43
+526249,Experimental,Historical Fiction,Historical Fiction,0.8359,61.39
+484128,Artistic Drama,Artistic Drama,Artistic Mystery,0.0215,38.92
+897523,Soft Science Fiction,Science Fiction,Science Fiction,0.5055,32.35
+302469,Romantic Fantasy,Alternate Reality,Steampunk Fantasy,0.6539,47.71
+700030,Supernatural Drama,Psychological Thriller,Psychological Horror,0.3216,34.6
+567390,Magical Girl,Magical Girl,Magical Girl,0.9958,52.58
+742423,Space Exploration,Space Exploration,Space Exploration,0.663,63.16
+889582,Mystery,Mystery,Mystery,0.6168,57.63
+833537,Coming-of-Age,Coming-of-Age,Coming-of-Age,0.8038,44.19
+887419,Folklore,Folklore,Folklore,0.483,131.19
+989888,Historical Adventure,Medical Drama,Medieval Fantasy,0.0,60.98
+587007,Anthology,Anthology,Anthology,0.8822,56.21
+318275,Alternate Dimension,Alternate Dimension,Alternate Dimension,0.9656,56.83
+075108,Political Satire,Political Satire,Political Satire,0.9637,69.22
+337955,Artificial Intelligence,Technological Thriller,Artificial Intelligence,0.4136,47.51
+858229,Mythology,Mythology,Mythology,0.7968,71.04
+854947,Espionage,Spy Fiction,Spy Fiction,0.5923,73.23
+091114,Superhero,Superhero,Superhero,0.9886,46.66
+196204,Time Travel,Time-Loop,Time Travel,0.6591,33.72
+118780,Sports,Sports,Sports,0.9143,32.71
+216737,Psychological Thriller,Philosophical Fiction,Experimental,0.5346,81.21
+726465,Inspirational,Inspirational,Inspirational,0.7945,39.9
+303411,Survival,Survival,Survival,0.9923,29.85
+540592,Coming-of-Middle-Age,Inspirational,Coming-of-Middle-Age,0.6659,41.09
+937554,Supernatural Comedy,Supernatural Comedy,Supernatural Comedy,0.95,31.59
+529423,Virtual Reality,Virtual Reality,Virtual Reality,0.9998,31.32
+308589,Space Opera,Space Opera,Space Opera,0.8495,73.38
+715624,Gothic,Gothic,Gothic,0.9901,49.55
+059650,Philosophical Fiction,Philosophical Fiction,Philosophical Fiction,0.5981,63.17
+386611,Quantum Fiction,Quantum Fiction,Quantum Fiction,0.855,70.18
+545785,Multiverse,Multiverse,Multiverse,0.9969,46.32
+788500,Science Fiction,Space Opera,Space Opera,0.8334,36.6
+048105,Thriller,Psychological Thriller,Psychological Horror,0.4383,55.16
+528724,Slice of Life,Anthology,Anthology,0.6298,45.91
+710247,Magical Realism,Fantasy,Magical Realism,0.3818,66.72
+754553,Religious Fiction,Mythic Fiction,Mythic Fiction,0.7359,39.33
+704387,Nautical Fiction,Nautical Fiction,Nautical Fiction,0.9916,38.07
+998783,Psychological Horror,Supernatural Comedy,Supernatural Comedy,0.2817,24.97
+534747,Technological Thriller,Technological Thriller,Technological Thriller,0.8253,45.92
+975046,Philosophical Comedy,Humor,Humor,0.5315,23.58
+154576,Steampunk Fantasy,Steampunk Fantasy,Steampunk Fantasy,0.8226,34.82
+961666,Fantasy,Fantasy,Magical Realism,0.8027,5.85
+701443,Historical Fiction,Historical Fiction,Historical Fiction,0.283,5.79
+688927,Steampunk,Alternate History,Steampunk Fantasy,0.6909,5.11
+064414,Apocalyptic,Evolutionary Fiction,Farewell,0.0,4.0
+082963,Disaster,Disaster,Disaster,0.9982,5.07
+915274,Animal Fiction,Animal Fiction,Sports,0.7784,6.08
+635663,Utopian,Utopian,Utopian,0.9942,4.87
+854239,Existential Drama,Existential Drama,Existential Drama,0.7374,4.85
+966267,Workplace Drama,Workplace Drama,Workplace Drama,0.979,5.56
+568507,Generation Gap,Generation Gap,Generation Gap,0.9374,4.49
+170613,Social Commentary,Philosophical Fiction,Philosophical Fiction,0.982,4.96

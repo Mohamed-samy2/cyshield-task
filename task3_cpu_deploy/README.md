@@ -16,7 +16,7 @@ Everything runs on CPU, but **it is not fast**: a classification takes about 40 
 |---|---|---|
 | classification time | about 2 s | about 40 s |
 | chat, first token (median) | 1 to 2 s | about 42 s |
-| classification accuracy, 100 test stories | 0.68 (4-bit), 0.64 (vLLM fp16) | CPU_ACCURACY |
+| classification accuracy, 100 test stories | 0.68 (4-bit), 0.64 (vLLM fp16) | **0.70** (Q4_K_M) |
 | retrieval, top story correct, 194 questions | 0.928 (bge-large) | 0.938 (bge-small) |
 
 The retrieval rows use different chunking, so they show that the smaller embedder lost nothing overall, not that it is better. Chat answer quality on CPU has **not** been measured.
@@ -113,7 +113,14 @@ A small sample: two stories of median length and four questions.
 | chat, full answer | 57.2, 44.8, 70.6, 30.3 | 51 |
 | search alone (embed, hybrid search, rerank; 194 queries) | p95 1.08 | 0.91 |
 
-CPU_LATENCY
+Over all 100 test stories (lengths vary):
+
+| classification | median | p95 |
+|---|---|---|
+| all 100 stories | 45 s | 73 s |
+| the 80 stories timed with nothing else running | 42 s | 73 s |
+
+An adapter conversion used the CPU while stories 40 to 59 ran, which slowed them (median 51 s).
 
 ### Where the time goes
 
@@ -150,7 +157,15 @@ One instance serves one user at a time. More users only lengthen the wait.
 
 ### Classification
 
-CPU_CLASSIFY
+The 100 held-out test stories of task 2, through the API:
+
+| predictions | correct |
+|---|---|
+| **CPU, Q4_K_M** | **70** |
+| GPU training run, 4-bit bitsandbytes | 68 |
+| GPU serving, vLLM fp16 | 64 |
+
+**No accuracy was lost on CPU.** The two runs gave the same genre for 76 stories. The CPU run was right where the GPU run was wrong on 9 stories, and the reverse on 7, so the 2-point difference is within chance and not an improvement.
 
 The same adapter was trained on a 4-bit (bitsandbytes) base and runs here on a Q4_K_M base. These are different quantizations, so predictions can differ for some stories.
 
