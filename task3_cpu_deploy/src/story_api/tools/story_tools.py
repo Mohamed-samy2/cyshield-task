@@ -8,7 +8,7 @@ from .base import Tool, ToolResult
 
 TOP_K = 5
 FUZZY_CUTOFF = 0.7
-PAGE_SIZE = 10
+PAGE_SIZE = 5
 
 
 def _clip(text: str, limit: int) -> str:
@@ -70,7 +70,7 @@ class FindStoryByTitle(_StoreTool):
 
 class ListStoriesByGenre(_StoreTool):
     name = "list_stories_by_genre"
-    description = "List stories of one genre, 10 per page."
+    description = f"List stories of one genre, {PAGE_SIZE} per page."
     parameters: dict[str, Any] = {"genre": {"type": "string"}, "page": {"type": "integer"}}
     required = ("genre",)
 

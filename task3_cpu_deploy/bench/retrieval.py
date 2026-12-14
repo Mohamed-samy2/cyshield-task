@@ -51,7 +51,8 @@ async def evaluate() -> dict:
 
 def main() -> None:
     summary = asyncio.run(evaluate())
-    (RESULTS / "retrieval_api.json").write_text(json.dumps(summary, indent=2) + "\n")
+    name = "retrieval_api" if get_settings().reranker_url else "retrieval_api_no_rerank"
+    (RESULTS / f"{name}.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2))
 
 

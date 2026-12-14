@@ -15,9 +15,9 @@ from .embedder import Embedder
 from .reranker import Reranker
 
 BM25_MODEL = "qdrant/bm25"
-CANDIDATES = 25  # per search method, before rank fusion
-RERANK_CANDIDATES = 10
-EXPAND_TOP = 3  # this many hits also get their previous and next chunk
+CANDIDATES = 15  # per search method, before rank fusion
+RERANK_CANDIDATES = 8
+EXPAND_TOP = 1  # this many hits also get their previous and next chunk
 EXPAND_WINDOW = 1
 SCROLL_LIMIT = 2_000  # more than any story's chunk count and than the number of stories
 
@@ -49,7 +49,9 @@ def _filter(**conditions: Any) -> models.Filter:
 
 
 class QdrantStore:
-    def __init__(self, url: str, collection: str, embedder: Embedder, reranker: Reranker) -> None:
+    def __init__(
+        self, url: str, collection: str, embedder: Embedder, reranker: Reranker | None
+    ) -> None:
         # cloud_inference=True: Qdrant computes the BM25 vector from raw text.
         self._client = AsyncQdrantClient(url=url, cloud_inference=True, timeout=60)
         self._collection = collection
@@ -95,8 +97,8 @@ class QdrantStore:
         )
         found = [_chunk(p.payload or {}) for p in response.points]
         head = found[:RERANK_CANDIDATES]
-        if not head:
-            return []
+        if not head or self._reranker is None:
+            return found[:limit]
         scores = await self._reranker.score(query, [_passage(c) for c in head])
         order = sorted(range(len(head)), key=lambda i: scores[i], reverse=True)
         return ([head[i] for i in order] + found[RERANK_CANDIDATES:])[:limit]
@@ -133,4 +135,5 @@ class QdrantStore:
     async def close(self) -> None:
         await self._client.close()
         await self._embedder.close()
-        await self._reranker.close()
+        if self._reranker:
+            await self._reranker.close()
