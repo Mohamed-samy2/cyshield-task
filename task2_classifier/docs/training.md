@@ -1,98 +1,162 @@
-# Task 2: how the genre classifier was trained
+# Task 2: Genre classifier
 
-A LoRA adapter on the chatbot's own LLM, `Qwen/Qwen3-4B-Instruct-2507`, predicts a story's genre. On the 100 held-out test stories it scores **0.68 accuracy** and **0.63 macro F1**, against 0.11 and 0.09 for the same model without training.
+A LoRA adapter on the chatbot's own LLM, `Qwen/Qwen3-4B-Instruct-2507`, predicts a story's genre.
 
-Numbers in this document come from the files of the training run, copied into this folder. Items marked **[confirm]** are not recorded in those files.
-
-## 1. Approach
-
-**One model for both tasks.** The chatbot runs the base model; classification switches the adapter on. LoRA leaves the base weights untouched, so the chatbot's model is the same after training as before, and serving both tasks needs one set of weights in memory.
-
-Alternatives considered (not benchmarked here):
-
-| Alternative | Why not |
-|---|---|
-| A separate small classifier (an encoder, or embeddings with logistic regression) | Cheaper and faster to run, but a second model to train and serve |
-| Full fine-tuning of the LLM | Changes the weights the chatbot uses, and needs far more memory |
-| Prompting the LLM without training | Measured: 0.11 accuracy |
-
-## 2. Data
+## 1. Data analysis
 
 - **Source:** `FareedKhan/1k_stories_100_genre`, revision `c13f99d8b59118f63f9f67876e9e67b90578315f`.
-- **Genres:** the dataset has **99**, not 100. `Historical Adventure` has 20 stories and every other genre 10.
-- **Split:** stratified by genre with seed 42 into 800 training, 100 validation and 100 test stories ([splits.csv](splits.csv)). About 8 training, 1 validation and 1 test story per genre.
-- **Text:** the raw story. Stories longer than 4,096 tokens are cut at the end.
-- **Format:** a system prompt, `Story:\n{story}\n\nGenre:`, and the genre name as the answer. The exact strings are saved with the adapter in `classifier_config.json`, and the CPU deployment reads them from there.
+- **1,000 stories in 99 genres** (not 100, as the name suggests).
+- **Balanced:** 10 stories per genre, except `Historical Adventure` with 20.
 
-**A known loss of training data.** Each epoch used **760 of the 800** training stories (5,321 examples seen over 7 epochs). The likely cause is the trainer's sequence-length limit: a story too long for it loses the answer, and the example is dropped. **[confirm the length limit used]**
+| story length | min | median | mean | 95th percentile | max |
+|---|---|---|---|---|---|
+| words | 83 | 978 | 985 | 1,669 | 3,093 |
+| tokens (Qwen3-4B) | 95 | 1,202 | 1,208 | 2,011 | 3,677 |
 
-## 3. Settings
+## 2. Data preparation
 
-| Setting | Value | Reason |
+The split is **stratified by genre** with seed 42, so every genre is in all three parts:
+
+```python
+def stratified_split(frame, val_fraction, test_fraction, seed):
+    rng = random.Random(seed)
+    split = {}
+    for _, group in frame.groupby("genre", sort=True):
+        ids = sorted(group["id"])
+        rng.shuffle(ids)
+        n_test = max(1, round(len(ids) * test_fraction))
+        n_val = max(1, round(len(ids) * val_fraction))
+        for i, story_id in enumerate(ids):
+            split[story_id] = "test" if i < n_test else "val" if i < n_test + n_val else "train"
+    return frame["id"].map(split)
+```
+
+| part | stories | per genre | `Historical Adventure` |
+|---|---|---|---|
+| train | 800 | 8 | 16 |
+| validation | 100 | 1 | 2 |
+| test | 100 | 1 | 2 |
+
+The split is saved in [splits.csv](splits.csv).
+
+- **Input:** the raw story, cut at 4,096 tokens. No story is that long, so none is cut.
+- **Format:** a system prompt ("You are a story genre classifier. Reply with the genre name only."), then `Story:\n{story}\n\nGenre:`, with the genre name as the answer. The exact strings are saved with the adapter in `classifier_config.json`, which the CPU deployment reads.
+
+## 3. Model
+
+**[Qwen/Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507)**, the same model the [chatbot](../../task1_chatbot/docs/chatbot.md) uses, so **one model serves both tasks**. The chatbot runs the base model; classification switches the adapter on. LoRA leaves the base weights unchanged, and both tasks need only one set of weights in memory.
+
+
+## 4. LoRA
+
+The base model is loaded in 4-bit (NF4, QLoRA) to save memory. Only the small LoRA matrices are trained.
+
+| setting | value | meaning |
 |---|---|---|
-| LoRA rank / alpha | 16 / 32 | A common middle size: enough for a 99-way choice without a large adapter |
-| LoRA dropout | 0.05 | Light regularisation, as there are few examples per genre |
-| Adapted layers | `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` | All attention and feed-forward projections |
-| Trained parameters | 33.0 million | Under 1% of the model |
-| Epochs | 7 | Long enough to see validation scores level off |
-| Batch size / accumulation | 4 / 8 (32 effective) | Fits the GPU while keeping updates stable; 24 steps per epoch |
-| Learning rate | 2e-4, cosine, 10% warm-up | Usual range for LoRA |
-| Weight decay / gradient clipping | 0.01 / 1.0 | Standard safeguards |
-| Seed | 42 | Reproducibility |
+| `lora_r` | 16 | width of the A and B matrices |
+| `lora_alpha` | 32 | scaling factor |
+| `lora_dropout` | 0.05 | dropout on the adapter's input |
+| adapted layers | `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` | attention and feed-forward projections of every layer |
+| trained parameters | 33,030,144 | 0.81% of the model |
 
-The full list is in [config.json](config.json). The base model was loaded in 4-bit (NF4, QLoRA) to save memory **[confirm: taken from the notebook]**.
 
-## 4. Time and memory
+## 5. Training
 
-| | |
+| setting | value |
 |---|---|
-| Training time | 418 minutes (about 7 hours) |
-| Peak GPU memory | 10.1 GB, within the 24 GB budget |
-| GPU | **[confirm]** |
-| Adapter size | 132 MB (64 MB as a GGUF file for the CPU deployment) |
-
-## 5. How training went
+| epochs | 7 (24 steps each) |
+| batch size x gradient accumulation | 4 x 8 (32 effective) |
+| learning rate | 2e-4, cosine schedule, 10% warm-up |
+| weight decay / gradient clipping | 0.01 / 1.0 |
+| seed | 42 |
+| GPU | Tesla T4 (Kaggle) |
+| **training time** | **418.3 minutes (about 7 hours)** |
+| **peak GPU memory** | **10.1 GB** |
+| adapter size | 132 MB (64 MB as GGUF for the CPU deployment) |
 
 ![Loss and validation scores by epoch](training_curves.png)
 
-| Epoch | Validation accuracy | Macro F1 | Invalid answers | Validation loss |
-|---|---|---|---|---|
-| 1 | 0.43 | 0.379 | 25% | 0.480 |
-| 2 | 0.62 | 0.551 | 1% | 0.293 |
-| 3 | 0.63 | 0.561 | 2% | 0.243 |
-| 4 | 0.71 | 0.668 | 4% | 0.233 |
-| 5 | 0.72 | 0.682 | 3% | 0.240 |
-| 6 | 0.72 | 0.675 | 4% | 0.253 |
-| 7 | 0.72 | 0.678 | 4% | 0.253 |
+**A known loss of training data.** Each epoch used **760 of the 800** training stories. The notebook limits a training example to 2,048 tokens (`max_length`), and about 40 training stories are longer than that with the prompt. They lose the answer and are dropped.
+
+## 6. Experiments
+
+The full run, with its outputs, is in [llm-finetuning.ipynb](../notebooks/llm-finetuning.ipynb). It is tracked in [Weights & Biases](https://forge.coreweave.com/wandb/mohmedsamy-ain-shams-university/Cyshield-Task/workspace?nw=nwusermohmedsamy) (access to the workspace is needed).
+
+### Validation during training
+
+![W&B validation metrics](wandb_validation.png)
+
+| epoch | step | accuracy | macro F1 | invalid answers | validation loss |
+|---|---|---|---|---|---|
+| 1 | 24 | 0.43 | 0.379 | 25% | 0.480 |
+| 2 | 48 | 0.62 | 0.551 | 1% | 0.293 |
+| 3 | 72 | 0.63 | 0.561 | 2% | 0.243 |
+| 4 | 96 | 0.71 | 0.668 | 4% | 0.233 |
+| **5** | **120** | **0.72** | **0.682** | **3%** | 0.240 |
+| 6 | 144 | 0.72 | 0.675 | 4% | 0.253 |
+| 7 | 168 | 0.72 | 0.678 | 4% | 0.253 |
 
 - **Epochs 1 and 2:** the model learns the answer format (invalid answers fall from 25% to 1%) and most of the accuracy.
-- **After epoch 4:** validation loss rises while training loss goes to nearly zero, with every training token predicted correctly by epoch 6. This is overfitting, expected with about 8 stories per genre.
-- **Adapter kept:** the epoch with the best validation macro F1, which is epoch 5.
+- **After epoch 4:** validation loss rises while training loss goes to nearly zero. This is overfitting, expected with about 8 stories per genre.
+- **Adapter kept:** epoch 5, the best validation macro F1.
 
-## 6. Test results
+### Model comparison on the test set
 
-| | Accuracy | Macro precision | Macro recall | Macro F1 | Invalid |
-|---|---|---|---|---|---|
-| Base model, zero-shot | 0.11 | 0.082 | 0.111 | 0.086 | 9% |
-| **With the adapter** | **0.68** | **0.608** | **0.682** | **0.630** | **3%** |
-| With the adapter, genre name hidden in the story | 0.66 | 0.577 | 0.662 | 0.603 | 3% |
+![W&B test comparison](wandb_test_comparison.png)
 
-- **Little dependence on the genre's name:** hiding it costs 2 points.
+| model | accuracy | macro precision | macro recall | macro F1 |
+|---|---|---|---|---|
+| zero-shot | 0.11 | 0.0816 | 0.1111 | 0.0858 |
+| **LoRA** | **0.68** | **0.6077** | **0.6818** | **0.6296** |
+| LoRA, genre name hidden in the story | 0.66 | 0.5774 | 0.6616 | 0.6027 |
+
+## 7. Test results
+
+- **LoRA raises accuracy from 0.11 to 0.68** and lowers invalid answers from 9% to 3%.
+- **Little dependence on the genre's name:** hiding it in the story costs 2 points.
 - **Small test set:** with 100 stories the 95% interval of the accuracy is about 0.59 to 0.77.
-- **Errors:** many are between near-identical labels, which the dataset keeps apart.
 - **Confidence is informative:** of the 62% of stories answered with confidence 0.7 or more, 89% are right.
+
+Per-genre scores are in [classification_report.txt](classification_report.txt). With one test story for almost every genre, a genre is simply right or wrong. More analysis: [classifier_evaluation.ipynb](../notebooks/classifier_evaluation.ipynb).
+
+## 8. Confusion matrix
 
 ![Confusion matrix](confusion_matrix.png)
 
-Per-genre scores are in [classification_report.txt](classification_report.txt). With one test story per genre, each is simply right or wrong. More analysis: [classifier_evaluation.ipynb](../notebooks/classifier_evaluation.ipynb).
+The most frequent confusions, each seen once:
 
-## 7. Is the chatbot preserved?
+| true genre | predicted |
+|---|---|
+| Alternate Reality | Futuristic |
+| Animal Fiction | Sports |
+| Detective Fiction | Crime |
+| Espionage | Spy Fiction |
+| Experimental | Historical Fiction |
+| Fairy Tale | Fantasy |
+| Fantasy | Magical Realism |
+| Hard Science Fiction | Techno-Thriller |
+| Horror | Psychological Horror |
+| Humor | Comedy |
+| Mystery Thriller | Mystery |
+| Noir | Thriller |
+| Philosophical Comedy | Humor |
+| Psychological Horror | Supernatural Comedy |
+| Psychological Thriller | Experimental |
+| Religious Fiction | Mythic Fiction |
+| Romantic Fantasy | Steampunk Fantasy |
+| Satire | Humor |
+| Science Fiction | Space Opera |
+| Slice of Life | Anthology |
+
+No pair repeats. Many are between genres that are close in meaning, such as Espionage and Spy Fiction, or Humor and Comedy.
+
+## 9. Is the chatbot preserved?
 
 Five story questions were answered with the adapter switched off, before and after training: all five answers are identical ([preservation_check.csv](preservation_check.csv)). This is expected, as LoRA does not change the base weights.
 
 **Limit of this evidence:** it is five questions. A stronger check is to run the whole Task 1 test set on the served model before and after, which has not been done.
 
-## 8. Challenges
+## 10. Challenges
 
 | Challenge | What was done |
 |---|---|
@@ -102,10 +166,13 @@ Five story questions were answered with the adapter switched off, before and aft
 | Limited GPU memory | 4-bit base model and gradient accumulation |
 | Moving to CPU | Adapter converted to GGUF. On 30 test stories it got 25 right (the GPU run got 21), giving the same answer on 22 |
 
-## 9. What I would do differently
 
-- Keep long stories in training by raising the length limit or cutting the story before adding the answer.
-- Stop at 5 epochs, or stop early on validation loss.
-- Merge near-duplicate genres, or report a second score that treats them as one.
-- Add training data for each genre.
-- Compare with a small encoder classifier, which would be much faster on CPU.
+## 11. Results
+
+A LoRA adapter on the chatbot's own LLM, `Qwen/Qwen3-4B-Instruct-2507`, predicts a story's genre.
+
+| | accuracy | macro F1 |
+|---|---|---|
+| validation (100 stories) | **0.72** | 0.682 |
+| test (100 stories) | **0.68** | 0.630 |
+| same model without training, test | 0.11 | 0.086 |
