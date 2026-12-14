@@ -11,6 +11,7 @@ LoRA adapter on the chatbot's LLM that outputs a story's genre.
 | Notebook | What it does |
 |---|---|
 | [llm-finetuning.ipynb](notebooks/llm-finetuning.ipynb) | QLoRA training of Qwen3-4B for 7 epochs on a Kaggle T4, with the outputs of the reported run |
+| [chatbot-classifier.ipynb](notebooks/chatbot-classifier.ipynb) | Serves the base model and the adapter on one vLLM server with the embedder and reranker; runs the chatbot and the classifier and measures latency (Kaggle T4 x2) |
 | [classifier_evaluation.ipynb](notebooks/classifier_evaluation.ipynb) | Test metrics, errors and confidence from the saved predictions; optionally runs the model again on a GPU and compares with the CPU deployment |
 
 ## Local analysis

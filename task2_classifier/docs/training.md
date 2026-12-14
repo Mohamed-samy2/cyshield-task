@@ -47,6 +47,20 @@ The split is saved in [splits.csv](splits.csv).
 **[Qwen/Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507)**, the same model the [chatbot](../../task1_chatbot/docs/chatbot.md) uses, so **one model serves both tasks**. The chatbot runs the base model; classification switches the adapter on. LoRA leaves the base weights unchanged, and both tasks need only one set of weights in memory.
 
 
+### Models tried
+
+| trial | approach | test accuracy |
+|---|---|---|
+| Qwen2.5-3B | LoRA, generates the genre name | **0.73** |
+| Qwen2.5-3B | LoRA with a classification head | 0.66 |
+| Qwen3.5-4B | LoRA | 0.71 |
+| **Qwen3-4B-Instruct-2507** (chosen) | LoRA, generates the genre name | 0.68 |
+| LiquidAI/LFM-1.7 | LoRA | 0.57 |
+
+Qwen3-4B was chosen although Qwen2.5-3B and Qwen3.5-4B scored higher: it is the chatbot's model, so one set of weights serves both tasks. The cost is up to 5 points of accuracy. On 100 stories that is within the uncertainty of the measurement (about 9 points either way), so these trials do not clearly rank the top three.
+
+The sections below describe the chosen model only.
+
 ## 4. LoRA
 
 The base model is loaded in 4-bit (NF4, QLoRA) to save memory. Only the small LoRA matrices are trained.
@@ -167,7 +181,65 @@ Five story questions were answered with the adapter switched off, before and aft
 | Moving to CPU | Adapter converted to GGUF. On 30 test stories it got 25 right (the GPU run got 21), giving the same answer on 22 |
 
 
-## 11. Results
+## 11. Serving with the chatbot
+
+[chatbot-classifier.ipynb](../notebooks/chatbot-classifier.ipynb) loads the base model once in vLLM and serves it under two names: the base model for the chatbot, and `genre` (with the adapter) for the classifier. The embedder and reranker run beside it for the chatbot's search.
+
+### Latency
+
+Kaggle T4 x2, one request at a time, in seconds. **ttft** is the time to the first token.
+
+| request | runs | ttft mean | ttft median | ttft p95 | total mean | total median | total p95 |
+|---|---|---|---|---|---|---|---|
+| base model, genre prompt | 30 | 1.27 | 1.17 | 2.62 | 1.36 | 1.25 | 2.71 |
+| **classifier (adapter)** | 30 | 1.86 | 1.77 | 3.69 | 2.04 | 1.96 | 3.92 |
+| chatbot: story by id | 5 | 2.12 | 1.42 | 4.24 | 6.86 | 6.15 | 8.98 |
+| chatbot: story by title | 5 | 2.33 | 1.51 | 4.82 | 9.31 | 8.48 | 11.80 |
+| chatbot: genre | 5 | 1.42 | 1.31 | 1.77 | 6.65 | 6.53 | 7.00 |
+| chatbot: search | 5 | 1.80 | 1.80 | 1.81 | 3.67 | 3.67 | 3.67 |
+
+- **The adapter adds about 0.6 s** to the time to first token: 1.86 s against 1.27 s for the base model on the same 30 stories.
+- **A story is classified in about 2 s.**
+- With 5 runs per chatbot question, the p95 is close to the slowest run.
+
+Every run is in [latency_runs.csv](../eval/latency_runs.csv), the summary in [latency_summary.csv](../eval/latency_summary.csv).
+
+### Accuracy when served
+
+The served adapter was run on the same 100 test stories ([served_predictions.csv](../eval/served_predictions.csv)):
+
+| | accuracy | macro F1 | invalid answers |
+|---|---|---|---|
+| training run (4-bit base) | 0.68 | 0.630 | 3% |
+| served by vLLM (fp16 base) | 0.64 | 0.602 | 7% |
+
+The adapter was trained on a 4-bit base and served on an fp16 one, which is the likely cause of the drop. It has not been tested separately. Restricting the output to the 99 genre names would remove the invalid answers.
+
+## 12. GPU resources
+
+| | training | serving (chatbot and classifier) |
+|---|---|---|
+| GPU | Tesla T4 | 2 x Tesla T4 |
+| GPU memory | 10.1 GB peak | 15.61 of 30.00 GiB (52%) |
+| time | 418.3 minutes | |
+
+Memory while serving:
+
+| GPU | holds | in use |
+|---|---|---|
+| GPU 0 | LLM and adapter (vLLM) | 12.81 of 15.00 GiB |
+| GPU 1 | embedder and reranker | 2.80 of 15.00 GiB |
+
+| part | VRAM |
+|---|---|
+| LLM weights | 7.70 GiB |
+| LLM KV cache | 4.36 GiB |
+| embedder weights | 0.62 GiB |
+| reranker weights | 0.56 GiB |
+
+The adapter file is 132 MB, so serving both tasks costs far less memory than two models would.
+
+## 13. Results
 
 A LoRA adapter on the chatbot's own LLM, `Qwen/Qwen3-4B-Instruct-2507`, predicts a story's genre.
 
@@ -175,4 +247,7 @@ A LoRA adapter on the chatbot's own LLM, `Qwen/Qwen3-4B-Instruct-2507`, predicts
 |---|---|---|
 | validation (100 stories) | **0.72** | 0.682 |
 | test (100 stories) | **0.68** | 0.630 |
+| test, served by vLLM | 0.64 | 0.602 |
 | same model without training, test | 0.11 | 0.086 |
+
+Served with the chatbot, a story is classified in about 2 s, and both tasks use 15.61 of 30.00 GiB of GPU memory.
