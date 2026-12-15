@@ -1,0 +1,101 @@
+id,genre,prediction,reference,confidence,seconds
+756882,Cyberpunk,Cyberpunk,Cyberpunk,0.938,40.95
+687997,Alternate History,Historical Fiction,Historical Fiction,0.894,26.66
+886153,Historical Adventure,Historical Fiction,Historical Fiction,0.9509,39.38
+687917,Alternate Reality,Experimental,Alternate Reality,0.5518,53.04
+743319,Hard Science Fiction,Technological Thriller,Quantum Fiction,0.4031,35.73
+825043,Domestic Fiction,Domestic Fiction,Domestic Fiction,0.5849,25.98
+458385,Medical Mystery,Medical Mystery,Medical Mystery,0.9982,27.99
+317486,Detective Fiction,Mystery Thriller,Mystery Thriller,0.684,22.83
+678335,Adventure,Environmental,Environmental,0.7953,21.19
+840003,Horror,Horror,Horror,0.9693,32.2
+425848,Dystopian,Dystopian,Dystopian,0.9996,31.33
+624543,Post-Apocalyptic,Post-Apocalyptic,Post-Apocalyptic,0.9829,66.74
+760825,War,War,War,0.9506,39.16
+379950,Satire,Humor,Humor,0.7981,26.39
+256787,Legal Drama,Legal Drama,Legal Drama,0.916,24.15
+530595,Time-Loop,Time Travel,Time Travel,0.9848,30.93
+001328,Mythic Fiction,Mythic Fiction,Mythic Fiction,0.9907,28.53
+958020,Evolutionary Fiction,Evolutionary Fiction,Evolutionary Fiction,0.9979,25.44
+111898,Dreamlike,Dreamlike,Dreamlike,0.9747,20.28
+441892,Apocalyptic Comedy,Apocalyptic Comedy,Apocalyptic Comedy,0.9887,31.2
+980681,Techno-Mystery,Technological Thriller,Techno-Thriller,0.5796,29.01
+311269,Comedy,Comedy,Comedy,0.6278,29.24
+659262,Western,Western,Western,0.9976,10.37
+541891,Urban Fantasy,Urban Fantasy,Urban Fantasy,0.9788,24.23
+287146,Noir,Thriller,Noir,0.7064,46.41
+032281,Humor,Humor,Humor,0.9769,33.84
+836002,Biographical,Historical Fiction,Biographical,0.5697,42.33
+178241,Environmental,Environmental,Environmental,0.9988,21.74
+671749,Techno-Thriller,Technological Thriller,Techno-Thriller,0.6876,39.42
+232090,Space Western,Space Western,Space Western,0.6716,50.44
+546603,Futuristic,Environmental,Futuristic,0.6848,32.53
+978172,Military Fiction,Military Fiction,Military Fiction,0.9847,27.6
+036632,Spy Fiction,Spy Fiction,Spy Fiction,0.4283,29.64
+901534,Animal Fantasy,Mythic Fiction,Animal Fantasy,0.7135,33.47
+219395,Regency Romance,Regency Romance,Regency Romance,0.9759,25.87
+977998,Space Thriller,Space Thriller,Space Thriller,0.752,29.89
+034122,Suburban Drama,Suburban Drama,Suburban Drama,0.8873,34.84
+223660,Noir Comedy,Noir Comedy,Noir Comedy,0.9728,55.9
+540587,Political Drama,Political Drama,Political Drama,0.997,32.73
+959077,Family Drama,Family Drama,Family Drama,0.5831,51.16
+865312,Medical Drama,Medical Drama,Medical Drama,0.9999,44.54
+675981,Mystery Comedy,Mystery Comedy,Mystery Comedy,0.9908,27.35
+011542,Historical Romance,Historical Romance,Historical Romance,0.9398,35.28
+382840,Mystery Thriller,Thriller,Thriller,0.8841,38.91
+904390,War Comedy,War Comedy,War Comedy,0.9797,31.03
+212456,Crime,Crime,Crime,0.875,42.47
+930922,Fairy Tale,Fantasy,Fairy Tale,0.6608,30.0
+139909,Paranormal,Paranormal,Paranormal,0.9191,22.58
+526249,Experimental,Political Satire,Superhero,0.801,40.33
+484128,Artistic Drama,Artistic Drama,Artistic Drama,0.8863,24.13
+897523,Soft Science Fiction,Hard Science Fiction,Hard Science Fiction,0.7276,23.18
+302469,Romantic Fantasy,Alternate Reality,Alternate Reality,0.5488,32.21
+700030,Supernatural Drama,Psychological Horror,Psychological Horror,0.3448,23.73
+567390,Magical Girl,Magical Girl,Magical Girl,0.9971,36.52
+742423,Space Exploration,Space Exploration,Space Exploration,0.9613,40.21
+889582,Mystery,Mystery,Mystery,0.7631,41.32
+833537,Coming-of-Age,Coming-of-Age,Coming-of-Age,0.4328,26.21
+887419,Folklore,Folklore,Folklore,0.9875,67.15
+989888,Historical Adventure,Historical Adventure,Historical Adventure,0.7376,32.79
+587007,Anthology,Slice of Life,Coming-of-Age,0.2662,28.16
+318275,Alternate Dimension,Alternate Dimension,Superhero,0.4941,30.75
+075108,Political Satire,Political Satire,Political Satire,0.996,39.85
+337955,Artificial Intelligence,Artificial Intelligence,Technological Thriller,0.519,30.68
+858229,Mythology,Mythic Fiction,Mythology,0.5142,29.97
+854947,Espionage,Spy Fiction,Spy Fiction,0.5285,42.25
+091114,Superhero,Superhero,Superhero,0.9993,26.46
+196204,Time Travel,Time Travel,Time Travel,0.9744,20.08
+118780,Sports,Sports,Sports,0.925,20.05
+216737,Psychological Thriller,Psychological Thriller,Time-Loop,0.4671,46.24
+726465,Inspirational,Inspirational,Inspirational,0.6944,25.12
+303411,Survival,Survival,Survival,0.8678,18.29
+540592,Coming-of-Middle-Age,Coming-of-Middle-Age,Coming-of-Middle-Age,0.7131,23.12
+937554,Supernatural Comedy,Supernatural Comedy,Supernatural Comedy,0.973,17.06
+529423,Virtual Reality,Virtual Reality,Virtual Reality,0.9908,19.17
+308589,Space Opera,Space Opera,Space Opera,0.5111,43.27
+715624,Gothic,Gothic,Gothic,0.9855,29.37
+059650,Philosophical Fiction,Philosophical Fiction,Philosophical Fiction,0.8575,35.67
+386611,Quantum Fiction,Alternate Reality,Alternate Reality,0.9933,33.08
+545785,Multiverse,Multiverse,Multiverse,0.9986,24.93
+788500,Science Fiction,Space Thriller,Space Opera,0.6767,21.98
+048105,Thriller,Horror,Gothic,0.4528,31.1
+528724,Slice of Life,Anthology,Anthology,0.204,26.25
+710247,Magical Realism,Fairy Tale,Magical Realism,0.7954,35.24
+754553,Religious Fiction,Mythic Fiction,Religious Fiction,0.7028,24.83
+704387,Nautical Fiction,Nautical Fiction,Nautical Fiction,0.982,25.35
+998783,Psychological Horror,Supernatural Drama,Mystery,0.5346,16.82
+534747,Technological Thriller,Technological Thriller,Technological Thriller,0.9593,28.81
+975046,Philosophical Comedy,Humor,Humor,0.6637,15.44
+154576,Steampunk Fantasy,Steampunk Fantasy,Steampunk Fantasy,0.9878,22.6
+961666,Fantasy,Magical Realism,Fairy Tale,0.4492,4.77
+701443,Historical Fiction,Historical Fiction,Historical Fiction,0.4626,4.36
+688927,Steampunk,Steampunk,Steampunk,0.8658,4.44
+064414,Apocalyptic,Inspirational,Inspirational,0.5652,2.94
+082963,Disaster,Disaster,Disaster,0.9995,3.89
+915274,Animal Fiction,Sports,Animal Fiction,0.9316,4.46
+635663,Utopian,Utopian,Utopian,0.9995,3.85
+854239,Existential Drama,Philosophical Fiction,Existential Drama,0.6777,4.21
+966267,Workplace Drama,Workplace Drama,Workplace Drama,0.9992,4.65
+568507,Generation Gap,Generation Gap,Generation Gap,0.9911,3.78
+170613,Social Commentary,Philosophical Fiction,Philosophical Fiction,0.9693,4.23

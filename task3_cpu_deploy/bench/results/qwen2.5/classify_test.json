@@ -1,0 +1,8 @@
+{
+  "stories": 100,
+  "accuracy": 0.64,
+  "reference_accuracy": 0.73,
+  "agreement_with_reference": 0.77,
+  "seconds_p50": 28.91,
+  "seconds_p95": 50.44
+}

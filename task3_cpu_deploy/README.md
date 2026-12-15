@@ -19,7 +19,7 @@ Everything runs on CPU, but **it is not fast**: a classification takes about 40 
 | classification accuracy, 100 test stories | 0.68 (4-bit), 0.64 (vLLM fp16) | **0.70** (Q4_K_M) |
 | retrieval, top story correct, 194 questions | 0.928 (bge-large) | 0.938 (bge-small) |
 
-The retrieval rows use different chunking, so they show that the smaller embedder lost nothing overall, not that it is better. Chat answer quality on CPU has **not** been measured.
+The retrieval rows use different chunking, so they show that the smaller embedder lost nothing overall, not that it is better. Chat answer quality on CPU has **not** been measured. A comparison with Qwen2.5-3B (faster, 6 points less accurate on CPU) is [below](#comparison-with-qwen25-3b).
 
 
 
@@ -189,6 +189,36 @@ That test ran with the earlier settings. The limit stays at 4,096; 22 stories ar
 | without the reranker (measured before tuning) | 0.809 | 0.954 | 0.895 | 28 ms |
 
 The reranker stays. It costs under 1 s of a 40 s answer and puts the right story first far more often. The collection was not rebuilt for the current measurement. Expanding only the top hit gives the model less surrounding text; its effect on answers is not measured.
+
+## Comparison with Qwen2.5-3B
+
+Qwen2.5-3B-Instruct (Q4_K_M, with its own genre adapter from task 2) was served and measured the same way. **Qwen3-4B stays the deployed model:** Qwen2.5 is faster but less accurate on CPU. The code that serves Qwen2.5 is on branch `002-task3-qwen25`; the raw results are in `bench/results/compare/` and `bench/results/qwen2.5/`.
+
+| CPU only | Qwen3-4B (deployed) | Qwen2.5-3B |
+|---|---|---|
+| classification accuracy, 100 test stories | **0.70** | 0.64 |
+| the same adapter on GPU (task 2 training run) | 0.68 | 0.73 |
+| classification time, median | 43 s | **27 s** |
+| chat, first token, median, 1 user | 24 s | **18 s** |
+| chat, full answer, median, 1 user | 129 s | **23 s** |
+| chat, first token, 2 users | 77 s | **44 s** |
+| chat, first token, 4 users | 257 s | **78 s** |
+| read, tokens/s (median) | 25 | **43** |
+| write, tokens/s (median) | 8 | **12** |
+| llama container memory after the test | 1.5 GiB | **0.9 GiB** |
+| model file | 2.4 GB | **2.1 GB** |
+
+No request failed with either model.
+
+**Accuracy.** Qwen2.5 was the better model on GPU but loses 9 points on CPU, while Qwen3 loses none. Against its GPU run, Qwen2.5 is right on 3 stories where the GPU run was wrong, and wrong on 12 where it was right. The cause has not been investigated. One possibility is a mismatch between the 4-bit (bitsandbytes) training base and the Q4_K_M base; a higher-precision GGUF on the same 100 stories would test it.
+
+**Speed.** Qwen2.5 is a smaller model, so it reads 1.7 times and writes 1.5 times faster. It also **writes much shorter answers**: 4,460 tokens against 13,253 for the same requests, which explains most of the gap in full-answer time. Whether its shorter answers are as good has not been measured.
+
+**Caveats.**
+- The comparison ran both models with a q8_0 KV cache, 12 requests with one user and 8 with two or four, so the times are approximate.
+- Qwen2.5 **cannot use a q4_0 KV cache**: confidences fell to near zero, chat answers were garbled and tool calls broke. Qwen3 works with q4_0, the setting used for its accuracy figure above.
+- Qwen2.5's CPU accuracy was measured with q8_0. Qwen3's 0.70 was measured with q4_0.
+- Retrieval does not depend on the LLM, so it was not repeated.
 
 ## Resources
 

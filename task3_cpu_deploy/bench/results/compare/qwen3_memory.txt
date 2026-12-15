@@ -1,0 +1,5 @@
+story-task3-api-1 116.8MiB / 512MiB
+story-task3-llama-1 1.467GiB / 4GiB
+story-task3-qdrant-1 174MiB / 768MiB
+story-task3-embed-1 62.34MiB / 512MiB
+story-task3-rerank-1 144.3MiB / 1GiB
