@@ -69,7 +69,7 @@ The notebooks do not import these files; they carry their own copy of the code. 
 |---|---|
 | [RAG pipeline](docs/rag_pipeline.md) | preprocessing, chunking, embedding, reranker, search, evaluation and the wider retrieval comparison |
 | [Chatbot](docs/chatbot.md) | model and serving, workflow architecture, context limits, examples, latency and load test |
-| [Pipeline](docs/pipeline.md) | ingestion steps and stored data |
+| [Pipeline](docs/pipeline.md) | ingestion, stored data, retrieval and how to run and score it |
 
 ## How to run
 

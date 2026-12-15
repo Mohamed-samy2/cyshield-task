@@ -78,7 +78,7 @@ The chat is stateless. The history a client sends back holds only each question 
 |---|---|---|
 | Q4_K_M quantization of the LLM | 4-bit weights, 2.5 GB on disk | makes CPU serving possible; accuracy above |
 | GGUF and llama.cpp for every model | no image contains torch | small images and memory use |
-| One LLM for both tasks | the genre LoRA (64 MB) is switched on per request | no second model in RAM; no speed cost (table below) |
+| One LLM for both tasks | the genre LoRA (66 MB) is switched on per request | no second model in RAM; no speed cost (table below) |
 | `--no-repack` | keeps one copy of the weights | 0.3 GiB instead of 2.1 GiB, same speed |
 | q4_0 KV cache, flash attention | smaller attention cache | same speed as q8_0; accuracy effect not measured on its own |
 | Prompt caching | the system prompt and tool definitions are not re-read | follow-up reads can be 24 to 52 tokens instead of 500 or more |
@@ -137,7 +137,7 @@ Six threads, one per physical core, is the right setting. No server option made 
 
 ### Under load
 
-This load test ran **before** the retrieval and prompt changes, with other server settings. It has not been repeated.
+This load test ran **before** the retrieval and prompt changes, with other server settings. For 1, 2 and 4 users it was repeated with the current settings in the [comparison with Qwen2.5-3B](#comparison-with-qwen25-3b) (Qwen3 first token 24, 77 and 257 s); the 8-user row has not been repeated.
 
 | users | first token, median | full answer, median | failed |
 |---|---|---|---|
@@ -239,12 +239,13 @@ No request failed with either model.
 - Qwen2.5 **cannot use a q4_0 KV cache**: confidences fell to near zero, chat answers were garbled and tool calls broke. Qwen3 works with q4_0, the setting used for its accuracy figure above.
 - Qwen2.5's CPU accuracy was measured with q8_0. Qwen3's 0.70 was measured with q4_0.
 - Retrieval does not depend on the LLM, so it was not repeated.
+- The Qwen3 chat times here (24 s to the first token, 129 s for the full answer) differ from the table in [Latency](#results) (42 s and 51 s). That table is 4 questions about 2 stories with a q4_0 KV cache; this one is 12 shuffled test questions with q8_0, some needing several tool rounds and long answers. Both are small samples, so read the chat times as a range, 24 to 42 s to the first token.
 
 ## Resources
 
 | container | memory seen | limit |
 |---|---|---|
-| llama | 0.4 to 0.5 GiB, plus the 2.5 GB model in the page cache | 4 GB |
+| llama | 0.4 to 0.5 GiB at first, 1.5 GiB after the load test, plus the 2.4 GB model in the page cache | 4 GB |
 | api | 115 to 140 MiB | 512 MiB |
 | qdrant | 130 to 250 MiB | 768 MiB |
 | reranker | 70 to 170 MiB | 1 GiB |

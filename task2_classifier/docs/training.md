@@ -109,7 +109,7 @@ The values below are common starting values. **No hyperparameter search was run*
 | GPU | Tesla T4 (Kaggle) |
 | **training time** | **418.3 minutes (about 7 hours)** |
 | **peak GPU memory** | **10.1 GB** |
-| adapter size | 132 MB (64 MB as GGUF for the CPU deployment) |
+| adapter size | 132 MB (66 MB as GGUF for the CPU deployment) |
 
 ![Loss and validation scores by epoch](training_curves.png)
 
@@ -198,7 +198,7 @@ Five story questions were answered with the adapter switched off, before and aft
 | Challenge | What was done |
 |---|---|
 | Very few examples per genre | Stratified split; macro metrics; best epoch chosen on validation |
-| Answers that are not a genre name | Fell from 25% to 3% with training.  |
+| Answers that are not a genre name | Fell from 25% to 3% with training |
 | Overfitting after epoch 4 | Adapter chosen by validation macro F1, not the last epoch |
 | Limited GPU memory | 4-bit base model and gradient accumulation |
 

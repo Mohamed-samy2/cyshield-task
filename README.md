@@ -10,7 +10,7 @@ Each task is a separate project with its own dependencies, configuration and set
 | [task2_classifier/](task2_classifier/README.md) | Genre classifier | [docs/training.md](task2_classifier/docs/training.md) |
 | [task3_cpu_deploy/](task3_cpu_deploy/README.md) | CPU deployment | [README.md](task3_cpu_deploy/README.md) |
 
-Shared: `data/` (dataset, vector database), `models/` (model files, not in git), `research/` (the LoRA, QLoRA and AdaLoRA papers behind the training choice) and `specs/` (planning documents).
+Shared: `data/` (dataset, vector database), `models/` (model files, not in git), `research/` (the LoRA, QLoRA and AdaLoRA papers behind the training choice) and `specs/` (the initial plan, written before the work started: it assumed a Rust API, ONNX embeddings, MLflow and Qwen2.5-3B, so **the task READMEs and documents are the authoritative description** of what was built).
 
 ## The design in one picture
 
@@ -38,15 +38,15 @@ Shared: `data/` (dataset, vector database), `models/` (model files, not in git),
 | GPU memory, chatbot and classifier together | 15.6 GiB of the 24 GB budget | [task 2, section 12](task2_classifier/docs/training.md) |
 | CPU classification accuracy | 0.70 | [task 3](task3_cpu_deploy/README.md) |
 | CPU chat answers, RAGAS (20 questions) | faithfulness 0.69, context precision 0.54, recall 0.53; 7 of 20 answered "not found" | [task 3](task3_cpu_deploy/README.md#chat-answers-ragas-20-questions) |
-| CPU latency, 6 cores, one user | classification about 43 s, chat first token about 24 s | [task 3](task3_cpu_deploy/README.md) |
+| CPU latency, 6 cores, one user | classification about 43 s, chat first token 24 to 42 s depending on the questions | [task 3](task3_cpu_deploy/README.md) |
 
-The CPU deployment is correct but slow: reading the prompt dominates, and a laptop CPU reads 25 to 45 tokens/s. Task 3 explains where the time goes and what would make it faster.
+The CPU deployment is correct but slow: reading the prompt dominates, and a laptop CPU reads 20 to 45 tokens/s. Task 3 explains where the time goes and what would make it faster.
 
 ## Choices and assumptions
 
 - **Model: Qwen3-4B-Instruct-2507.** It is small enough to share 24 GB with the embedder and reranker, supports tool calling, and has a base-model GGUF for CPU. Qwen2.5-3B scored higher on the GPU classification trial (0.73 against 0.68), but it lost 9 points on CPU, so Qwen3 was kept. The two are compared in [task 3](task3_cpu_deploy/README.md#comparison-with-qwen25-3b).
 - **VRAM:** the 24 GB limit is read as the total for serving both tasks together. Training is a separate, earlier step (10.1 GB peak on a T4), so it is reported but not added to the serving figure.
-- **Genres:** the dataset card says 100 genres; the data has 99. The classifier uses the 99 found.
+- **Genres:** the dataset's name suggests 100 genres; the data has 99. The classifier uses the 99 found.
 - **Splits:** 800 train, 100 validation and 100 test stories, stratified by genre, seed 42. Most genres have 10 stories, so each has one validation and one test story. With 100 test stories, the 95% interval of an accuracy is about 9 points either way, so small differences between models are not significant.
 - **Same prompt in training and serving:** the classifier's prompt is saved with the adapter, so the CPU deployment reads the same one.
 - **GPU work ran on Kaggle (T4).** The notebooks hold the outputs of the reported runs. CPU work ran on one laptop (i7-10750H, 6 cores, 10 GB RAM under WSL2).
