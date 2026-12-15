@@ -194,7 +194,7 @@ What is known:
 
 **A change made after this run, spot-checked but not re-scored.** The scores above come from the first version, which forced a tool call (`tool_choice=required`) on a first question. The model then sometimes called a tool for a story nobody asked about. The current version leaves the choice to the model and, if it makes no call on a first question, searches with the question. The system prompt is shorter and friendlier. On the 7 questions above that were answered "not found", 4 now get an answer from the right story (for example, "How old is the MI6 agent Alexander Black?" now answers "late forties", as the reference does) and 3 do not. The runaway answers did not recur in these 8 requests. A full re-score would take about 2 hours, so it has not been done.
 
-Known costs of the change: a greeting such as "Hi there!" also triggers a search, so it takes about 30 s. For "Summarize story 380456" the model made the right `get_story` call and still answered "not found"; the cause is not found.
+A greeting or thanks on its own (for example "Hi there!") is answered without a search. The system prompt no longer lists the genres. Known problem: for "Summarize story 380456" the model made the right `get_story` call and still answered "not found"; the cause is not found.
 
 Treat the CPU chat as **not yet production quality**.
 

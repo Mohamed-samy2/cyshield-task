@@ -94,6 +94,19 @@ async def test_follow_up_without_a_lookup_is_not_searched() -> None:
     assert not any(isinstance(e, ToolStarted) for e in events)
 
 
+async def test_greeting_is_not_searched() -> None:
+    for text in ("Hi there!", "hello", "Thank you so much.", "Good morning"):
+        service = ChatService(SkipsLookup(), ToolRegistry([Search()]), ["Sci-Fi"], Settings())  # type: ignore[arg-type]
+        events = [e async for e in service.ask(text, [])]
+        assert not any(isinstance(e, ToolStarted) for e in events), text
+
+
+async def test_story_question_that_starts_like_a_greeting_is_searched() -> None:
+    service = ChatService(SkipsLookup(), ToolRegistry([Search()]), ["Sci-Fi"], Settings())  # type: ignore[arg-type]
+    events = [e async for e in service.ask("Hi, what is story 7 about?", [])]
+    assert any(isinstance(e, ToolStarted) for e in events)
+
+
 async def test_sse_frames() -> None:
     async def gen() -> AsyncIterator[Token]:
         yield Token("hi")
