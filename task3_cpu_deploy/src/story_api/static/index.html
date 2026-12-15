@@ -75,6 +75,7 @@
 const $ = (id) => document.getElementById(id);
 const log = $("log"), q = $("q"), send = $("send");
 let history = [];
+const KEEP_MESSAGES = 4; // 2 user messages and the 2 answers to them
 const examples = ["Tell me about stories in the Science Fiction genre",
   "What is the story with ID 523 about?", "Find me a story about adventure and friendship"];
 
@@ -137,6 +138,7 @@ $("form").onsubmit = async (e) => {
       log.scrollTop = log.scrollHeight;
     }
     history.push({ role: "user", content: question }, { role: "assistant", content: text });
+    history = history.slice(-KEEP_MESSAGES); // only the last 2 questions, each with its answer
   } catch (err) { bot.classList.add("err"); bot.textContent = String(err); }
   send.disabled = false; q.focus();
 };

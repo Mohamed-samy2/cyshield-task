@@ -25,25 +25,24 @@ The retrieval rows use different chunking, so they show that the smaller embedde
 
 ## Run
 
-Needs Docker with Compose and `curl`. `data/raw/1k_stories_100_genre.csv` is only needed for the benchmarks.
-
-The trained genre adapter is published at [mohamedsamyy/qwen3-genre-adapter](https://huggingface.co/mohamedsamyy/qwen3-genre-adapter) (the repository is `HF_ADAPTER_REPO` in `.env.example`). The CPU stack loads `genre-lora-f16.gguf` from it, and the API reads the classification prompt and the 99 genre names from `adapter/genre-lora/classifier_config.json`. To build the GGUF from your own adapter, run `export/convert_lora.sh` instead of the adapter download in step 1.
+Needs Docker with Compose and about 8 GB of free RAM. Nothing else: **one command downloads the models, builds the collection and starts everything.**
 
 ```bash
 cd task3_cpu_deploy
-cp .env.example .env
-
-# 1. models: the base model (2.4 GB) and the trained genre adapter (66 MB), each checked against a SHA-256
-export/download_models.sh
-
-# 2. build the collection (the embedding and reranking models download on first start)
-docker compose --profile tools build ingest
-docker compose --profile tools run --rm ingest
-
-# 3. serve
 docker compose up -d --build --wait     # UI at http://localhost:8000, docs at /docs
 curl http://localhost:8000/api/health
 ```
+
+The first start takes a while (about 3 GB of downloads, then the embedding of the 1,000 stories on CPU); later starts take under a minute. It runs these steps in order:
+
+| Step | Service | What it does |
+|---|---|---|
+| 1 | `models` | downloads the Qwen3-4B base model (2.4 GB) and, from [mohamedsamyy/qwen3-genre-adapter](https://huggingface.co/mohamedsamyy/qwen3-genre-adapter), the genre LoRA as a GGUF (66 MB) and `classifier_config.json` into `../models`, each checked against a SHA-256; files already there are skipped |
+| 2 | `embed`, `rerank`, `qdrant` | the embedding and reranking models download on first start into the `llama-cache` volume |
+| 3 | `ingest` | downloads the dataset, cleans and chunks it, embeds it and fills Qdrant. It does nothing if the collection already holds all 1,000 stories. Rebuild with `FORCE_REINGEST=1 docker compose run --rm ingest` |
+| 4 | `llama`, `api` | the LLM server with the LoRA, then the API |
+
+Settings are optional: every one has a default in the compose file or in `src/story_api/config.py`. To change any, `cp .env.example .env` and edit it (`.env.example` lists them, including `HF_ADAPTER_REPO`, the repository of the adapter). To use your own trained adapter, run `export/convert_lora.sh` and put the result in `../models/gguf`. To fetch the models without Docker: `python3 export/download_models.py`.
 
 Ports are bound to localhost only: API 8000, Qdrant 6335 (6333 is left to task 1). The collection lives in the `story-task3_qdrant-data` volume. If your user id is not 1000, set `APP_UID` and `APP_GID`.
 
@@ -57,7 +56,7 @@ Local dev: `uv sync && uv run pytest`.
 | `POST /api/classify` `{story}` | `{genre, confidence}` (LoRA on, output restricted to the 99 genres) |
 | `GET /api/health` | 200 if llama.cpp and the collection answer, else 503 |
 
-The chat is stateless. The history a client sends back holds only each question and its final answer: no tool calls, no tool results, and no text written before a tool call (a client drops the tokens it has when a `tool` event arrives). Within one turn the tool messages stay, so the model sees the results.
+The chat is stateless. The history a client sends back holds only each question and its final answer: no tool calls, no tool results, and no text written before a tool call (a client drops the tokens it has when a `tool` event arrives). Within one turn the tool messages stay, so the model sees the results. The web page sends only the last 2 questions with their answers.
 
 ## How it works
 
@@ -69,7 +68,7 @@ The chat is stateless. The history a client sends back holds only each question 
 | Retrieval | Task 1's decisions: repeated paragraphs removed, `section` chunks with chapter headings, 15 dense + 15 BM25 candidates fused with RRF, the best 8 reranked, 5 kept, the top one with its neighbours |
 | Embedder | `ChristianAzinn/bge-small-en-v1.5-gguf` (Q4_K_M measured; `.env.example` has Q8_0), query prefix, llama.cpp `--embeddings` |
 | Reranker | `Pauliehedron/granite-embedding-reranker-english-r2-GGUF` (Q4_K_M measured; `.env.example` has F16), llama.cpp `--reranking` |
-| First question | A tool call is required (`tool_choice=required`), so it is never answered from memory |
+| Tool use | `tool_choice=auto`. The prompt tells the model to look every story question up first. If, on a first question, it makes no tool call anyway, the service runs `search_stories` with the question itself |
 
 `best_adapter/genre` and `genre-lora/genre` are byte-identical (same MD5 for weights and config). The notebook saves the best validation epoch to `best_adapter`, reloads it, and exports it as `genre-lora` with the tokenizer and `classifier_config.json`; `genre-lora` is used.
 
@@ -193,7 +192,11 @@ What is known:
 - The GPU run used a larger tool budget (16,000 characters, against 3,000 here), a longer history limit, and unquantized-KV vLLM serving. Which of these, or the Q4_K_M weights, or the CPU prompt settings, explains the gap has **not** been tested.
 - With 20 questions (2 per type), the figures are rough. The judge is also the model that wrote the answers. The contexts are the text of the cited stories, because the API does not return the tool text, so the context scores are not exactly task 1's.
 
-Treat the CPU chat as **not yet production quality**. The next steps are to ask the same questions with the GPU run's larger tool budget, and to look at why generation does not stop after "I couldn't find that".
+**A change made after this run, spot-checked but not re-scored.** The scores above come from the first version, which forced a tool call (`tool_choice=required`) on a first question. The model then sometimes called a tool for a story nobody asked about. The current version leaves the choice to the model and, if it makes no call on a first question, searches with the question. The system prompt is shorter and friendlier. On the 7 questions above that were answered "not found", 4 now get an answer from the right story (for example, "How old is the MI6 agent Alexander Black?" now answers "late forties", as the reference does) and 3 do not. The runaway answers did not recur in these 8 requests. A full re-score would take about 2 hours, so it has not been done.
+
+Known costs of the change: a greeting such as "Hi there!" also triggers a search, so it takes about 30 s. For "Summarize story 380456" the model made the right `get_story` call and still answered "not found"; the cause is not found.
+
+Treat the CPU chat as **not yet production quality**.
 
 ### Retrieval
 
@@ -268,7 +271,7 @@ No request failed with either model.
 
 Time is roughly `tokens read / read speed + tokens written / write speed`, so there are several levers. None of these has been measured.
 
-1. **Read less.** A smaller tool budget, fewer search results, and dropping the forced tool call when the answer is already in the history.
+1. **Read less.** A smaller tool budget, fewer search results, and skipping the lookup when the answer is already in the history.
 2. **Use a smaller model.** A 1 to 2 billion parameter model should be a few times faster. It needs a new adapter, and both tasks must be re-tested.
 3. **Classify without an LLM.** A classifier on the embeddings would answer in under a second. Its accuracy is unknown.
 4. **Use better hardware.** A server CPU with more memory channels and AVX-512 or AMX would read and write faster.

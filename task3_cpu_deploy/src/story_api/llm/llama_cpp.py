@@ -40,11 +40,9 @@ class LlamaCppClient(LLMClient):
         messages: list[Message],
         *,
         tools: list[dict[str, Any]] | None = None,
-        require_tool: bool = False,
         adapter: Adapter = "base",
     ) -> AsyncIterator[StreamEvent]:
-        choice = "required" if require_tool else "auto"
-        options: dict[str, Any] = {"tools": tools, "tool_choice": choice} if tools else {}
+        options: dict[str, Any] = {"tools": tools, "tool_choice": "auto"} if tools else {}
         response = await self._client.chat.completions.create(
             model=self._s.llm_model,
             messages=messages,  # type: ignore[arg-type]
