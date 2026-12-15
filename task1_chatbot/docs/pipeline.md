@@ -1,15 +1,16 @@
 # Task 1: Ingestion and Retrieval Pipeline
 
-**Status:** ingestion runs in [ingestion_pipeline.ipynb](../notebooks/ingestion_pipeline.ipynb), not yet run on Kaggle.
+**Status:** ingestion runs in [ingestion_pipeline.ipynb](../notebooks/ingestion_pipeline.ipynb) on Kaggle and saves a Qdrant snapshot. [llm-inference.ipynb](../notebooks/llm-inference.ipynb) restores that snapshot, adds the reranker and runs the chat. The reasons behind each choice, with the comparisons, are in the [RAG pipeline](rag_pipeline.md); this document describes how the pieces work and how to run them.
 
 ## Overview
 
 ```mermaid
 flowchart LR
     subgraph Ingestion["Ingestion (offline)"]
-        A[Hugging Face CSV<br/>1,000 stories] --> B[Newline chunking<br/>+ short-line merge]
+        A[Hugging Face CSV<br/>1,000 stories] --> X[Remove repeated<br/>paragraphs]
+        X --> B[Newline chunking<br/>+ short-line merge]
         B --> C[Prefix title and genre]
-        C --> D[Dense vector<br/>sentence-transformers]
+        C --> D[Dense vector<br/>bge-large]
         C --> E[BM25 vector<br/>computed by Qdrant]
         D --> F[(Qdrant<br/>stories collection)]
         E --> F
@@ -19,11 +20,15 @@ flowchart LR
         Q --> QS[BM25 top 25]
         QD --> R[Reciprocal Rank Fusion]
         QS --> R
-        R --> G[Top K chunks]
+        R --> RR[Granite reranks the best 10]
+        RR --> G[Top 5 chunks]
+        G --> N[Top 3 get the previous<br/>and next chunk]
     end
     F -.-> QD
     F -.-> QS
 ```
+
+The chat's tools (story by ID, by title, by genre, and search) are described in [chatbot.md](chatbot.md).
 
 ## Run it
 
@@ -36,9 +41,10 @@ The notebook **deletes and rebuilds** the collection on every run.
 | Step | Behavior |
 |---|---|
 | Download | The dataset CSV at a pinned revision. |
-| Chunk | Splits on newlines and drops blank lines. Lines are joined until a chunk has at least 30 tokens of the embedding model; a short remainder joins the previous chunk. No overlap. |
-| Context | The embedded text is `Title: ...`, `Genre: ...`, then the chunk. |
-| Dense vector | The `EMBEDDER_REPO` model through sentence-transformers, which applies the model's own pooling. Normalized. |
+| Clean | Within a story, every later copy of a paragraph is removed (compared ignoring case and spacing). It affects 20 stories and removes 121 of 20,041 paragraphs. The downloaded dataset is not changed. |
+| Chunk | Splits on newlines and drops blank lines. Lines are joined until a chunk has at least 30 tokens of the embedding model; a short remainder joins the previous chunk. No overlap. About 18,100 chunks. |
+| Context | The embedded text is `Title: ...`, `Genre: ...`, then the chunk. With the `section` strategy, the chapter heading is added as well. |
+| Dense vector | The `EMBEDDER_REPO` model (default `BAAI/bge-large-en-v1.5`) through sentence-transformers, which applies the model's own pooling. Normalized. |
 | Keyword vector | Native Qdrant BM25 (`qdrant/bm25`) with IDF. |
 | Store and verify | Upserts in batches of 256, then checks the point count and that all 1,000 stories are present. |
 
@@ -53,8 +59,9 @@ Collection `stories`: one point per chunk. The point ID is derived from the stor
 | `title_norm` | Lowercase title with collapsed spaces, for exact lookup | yes |
 | `genre` | Genre label | yes |
 | `chunk_idx` | Position in the story, from 0 | yes |
+| `section` | Chapter heading, when the `section` strategy is used (empty otherwise) | no |
 | `text` | Chunk text without the title/genre prefix | no |
-| vector `dense` | Size set by the embedding model, cosine | |
+| vector `dense` | Size set by the embedding model (1024 for bge-large), cosine | |
 | vector `bm25` | Sparse term weights | |
 
 A full story is rebuilt by joining its chunks in `chunk_idx` order with newlines. Wording is preserved; blank lines and indentation are not.
@@ -67,9 +74,9 @@ A full story is rebuilt by joining its chunks in `chunk_idx` order with newlines
 4. Rerank the best 10 with the Granite reranker and keep the top 5.
 5. Give the top 3 the previous and next chunk of their story; overlapping passages are merged.
 
-Why these choices: [RAG pipeline](rag_pipeline.md).
+The ingestion notebook runs steps 1 to 3 (dense, BM25 and hybrid scores). The inference notebook adds steps 4 and 5. The same code is also in `eval/` (`chunking.py`, `cleaning.py`, `embedding.py`, `rerank.py`, `store.py`, `upsert.py`); keep the copies in step.
 
-The retrieval code is in both notebooks and, split by role (`chunking.py`, `embedding.py`, `store.py`, `upsert.py`), in `eval/`; keep the copies in step. See [chatbot.md](chatbot.md) for the chat behavior.
+The CPU deployment ([task 3](../../task3_cpu_deploy/README.md)) reuses this pipeline with a smaller embedder (bge-small) and a lighter search: 15 candidates from each method and 8 reranked. It gives the same hit@1 (0.938).
 
 ## Evaluate retrieval
 
@@ -91,31 +98,31 @@ The local script writes `eval/results/<model name>__<chunking>.csv`; the model, 
 - **latency_ms_mean / latency_ms_p95:** per query, including query embedding and the Qdrant search (one warm-up query per mode is not counted).
 - **index_points, index_dense_dim, index_dense_mb:** collection size. Qdrant does not report bytes, so `index_dense_mb` is points x dimension x 4 bytes; BM25 vectors and payload are not included.
 
-Results are given for `dense`, `bm25` and `hybrid`, per question type and for each whole set (`all`). It also checks exact title lookup.
+Results are given for `dense`, `bm25`, `hybrid` and, with a reranker, `hybrid+rerank`, per question type and for each whole set (`all`). It also checks exact title lookup.
 
 | Question set | Source | Use |
 |---|---|---|
 | `test_set` (194 of 209) | `eval/test_set.json`; questions with no expected story (all genre, most unanswerable) are skipped | Main benchmark |
 | `copied_sentences` (200) | Generated from story text with a fixed seed | Sanity check only; favors keyword search |
 
-This measures retrieval only, not the quality of chatbot answers.
+This measures retrieval only. The quality of the chat's answers is scored separately with RAGAS ([chatbot.md, section 7](chatbot.md)).
 
-### Earlier results, with chunks grouped by story (2026-12-01, `bge-base-en-v1.5`, previous 15 paraphrased questions; dataset revision in `../data/raw/REVISION.txt`)
+### Results
 
-| Set | Mode | hit@1 | hit@3 | hit@5 | hit@10 | MRR@10 |
-|---|---|---|---|---|---|---|
-| Paraphrased | dense | 0.533 | 0.667 | 0.733 | 0.933 | 0.637 |
-| Paraphrased | bm25 | 0.600 | 0.733 | 0.800 | 0.867 | 0.690 |
-| Paraphrased | hybrid | 0.467 | 0.800 | 0.933 | 0.933 | 0.641 |
-| Copied sentences | dense | 0.665 | 0.760 | 0.790 | 0.835 | 0.718 |
-| Copied sentences | bm25 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
-| Copied sentences | hybrid | 0.910 | 1.000 | 1.000 | 1.000 | 0.955 |
+`bge-large-en-v1.5`, by-paragraph chunking after the repeated paragraphs are removed, 194 test questions:
 
-Exact title lookup (case-insensitive) found 1,000 of 1,000 stories.
+| search | hit@1 | hit@5 | nDCG@10 | MRR@10 | mean ms |
+|---|---|---|---|---|---|
+| dense | 0.794 | 0.938 | 0.882 | 0.860 | 41 |
+| BM25 | 0.820 | 0.907 | 0.872 | 0.859 | 3 |
+| hybrid (RRF) | 0.881 | 0.954 | 0.923 | 0.913 | 35 |
+| **hybrid + Granite rerank** | **0.943** | **0.969** | **0.955** | **0.954** | 152 |
 
-**Limits:** 15 paraphrased questions are too few to rank the three modes (one question changes a score by about 0.07). Some are generic enough that several stories could answer them, while only one counts as correct.
+Hybrid search beats either method alone, and the reranker is the largest single gain. The comparisons of models, chunkings and rerankers are in [rag_pipeline.md](rag_pipeline.md).
+
+**Limits:** the test set was written for this dataset and has 194 scorable questions, so one question moves a score by about 0.005. The `id` questions (3) score 0 in search because they are answered by a direct lookup, not by search.
 
 ## Next steps
 
-- Bring the chosen chunking and reranker into the notebooks, which still use their own `merge` code without reranking.
-- Run both notebooks on Kaggle and evaluate the chat answers (see [chatbot.md](chatbot.md)).
+- Bring the reranker into the ingestion notebook's evaluation, which still scores only dense, BM25 and hybrid search.
+- Score the answers on questions where retrieval succeeded and failed separately, to see how much of an error comes from search and how much from the LLM.
