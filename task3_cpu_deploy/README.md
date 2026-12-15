@@ -19,32 +19,28 @@ Everything runs on CPU, but **it is not fast**: a classification takes about 40 
 | classification accuracy, 100 test stories | 0.68 (4-bit), 0.64 (vLLM fp16) | **0.70** (Q4_K_M) |
 | retrieval, top story correct, 194 questions | 0.928 (bge-large) | 0.938 (bge-small) |
 
-The retrieval rows use different chunking, so they show that the smaller embedder lost nothing overall, not that it is better. Chat answer quality on CPU has **not** been measured. A comparison with Qwen2.5-3B (faster, 6 points less accurate on CPU) is [below](#comparison-with-qwen25-3b).
+The retrieval rows use different chunking, so they show that the smaller embedder lost nothing overall, not that it is better. Chat answers on CPU are **much worse than on GPU** on a 20-question check (see [Chat answers](#chat-answers-ragas-20-questions)). A comparison with Qwen2.5-3B (faster, 6 points less accurate on CPU) is [below](#comparison-with-qwen25-3b).
 
 
 
 ## Run
 
-Needs Docker with Compose, and `data/raw/1k_stories_100_genre.csv` is only needed for the benchmarks.
+Needs Docker with Compose and `curl`. `data/raw/1k_stories_100_genre.csv` is only needed for the benchmarks.
+
+The trained genre adapter is published at [mohamedsamyy/qwen3-genre-adapter](https://huggingface.co/mohamedsamyy/qwen3-genre-adapter) (the repository is `HF_ADAPTER_REPO` in `.env.example`). The CPU stack loads `genre-lora-f16.gguf` from it, and the API reads the classification prompt and the 99 genre names from `adapter/genre-lora/classifier_config.json`. To build the GGUF from your own adapter, run `export/convert_lora.sh` instead of the adapter download in step 1.
 
 ```bash
 cd task3_cpu_deploy
 cp .env.example .env
 
-# 1. base model (2.5 GB)
-mkdir -p ../models/gguf ../models/hf
-curl -L -o ../models/gguf/qwen3-4b-instruct-2507-q4_k_m.gguf \
-  https://huggingface.co/yuko29hu/Qwen3-4B-Instruct-2507-Q4_K_M-GGUF/resolve/ec3821c4a649ff0e21ea755fa0e78ec9d93e7f0a/qwen3-4b-instruct-2507-q4_k_m.gguf
-echo "01217501dd8c6741c544c32eb0d18b08e27b95475e1270e955da707fa2821e2c  ../models/gguf/qwen3-4b-instruct-2507-q4_k_m.gguf" | sha256sum -c
+# 1. models: the base model (2.4 GB) and the trained genre adapter (66 MB), each checked against a SHA-256
+export/download_models.sh
 
-# 2. genre LoRA -> GGUF
-export/convert_lora.sh
-
-# 3. build the collection (the embedding and reranking models download on first start)
+# 2. build the collection (the embedding and reranking models download on first start)
 docker compose --profile tools build ingest
 docker compose --profile tools run --rm ingest
 
-# 4. serve
+# 3. serve
 docker compose up -d --build --wait     # UI at http://localhost:8000, docs at /docs
 curl http://localhost:8000/api/health
 ```
@@ -68,7 +64,7 @@ The chat is stateless. The history a client sends back holds only each question 
 | Step | Choice |
 |---|---|
 | LLM | Qwen3-4B-Instruct-2507, Q4_K_M, the base model of the adapter |
-| Adapter | `models/adapter/genre-lora`, converted to an f16 GGUF (64 MB). Chosen per request by scale: chat 0 (base model), classify 1 |
+| Adapter | from the Hugging Face repository above as an f16 GGUF (66 MB; converted from `genre-lora` with `export/convert_lora.sh`). Chosen per request by scale: chat 0 (base model), classify 1 |
 | Classify prompt | System prompt, user template, label list and the 4096-token truncation are read from the adapter's `classifier_config.json`; a GBNF grammar restricts the output to the labels |
 | Retrieval | Task 1's decisions: repeated paragraphs removed, `section` chunks with chapter headings, 15 dense + 15 BM25 candidates fused with RRF, the best 8 reranked, 5 kept, the top one with its neighbours |
 | Embedder | `ChristianAzinn/bge-small-en-v1.5-gguf` (Q4_K_M measured; `.env.example` has Q8_0), query prefix, llama.cpp `--embeddings` |
@@ -177,6 +173,27 @@ Cutting long stories is faster but less accurate. On 22 test stories longer than
 | 1,024 tokens | 15 of 22 | 36 s |
 
 That test ran with the earlier settings. The limit stays at 4,096; 22 stories are too few to size the loss precisely.
+
+### Chat answers (RAGAS, 20 questions)
+
+Task 1's four RAGAS metrics, on 20 of its 188 answerable questions (2 of each of the 10 question types, fixed seed), answered by the CPU deployment and judged by the same Qwen3-4B on CPU ([bench/ragas_cpu.py](bench/ragas_cpu.py), results in `bench/results/ragas_cpu_*.csv`). The full set would have taken about 20 hours.
+
+| metric | GPU, 188 questions | CPU, 20 questions |
+|---|---|---|
+| Faithfulness | 0.81 | 0.69 (16 scored) |
+| Context precision | 0.90 | 0.54 |
+| Context recall | 0.89 | 0.53 |
+| Factual correctness (F1) | 0.17 | 0.29 (18 scored) |
+| Answer names an expected story | 87% | 55% (11 of 20) |
+
+**These are worse, and the cause is not found.** 7 of the 20 answers were "I couldn't find that in the stories." On 4 of those the model did not stop: it wrote an invented follow-up question after the answer (`...stories.user Which stories feature...`) and ran to the 1,024-token limit, taking over 130 s. Across the 13 answers that did give a story, faithfulness is 0.84, context precision 0.75 and recall 0.81.
+
+What is known:
+- The same question went wrong in different ways on different runs: a tool call for a story nobody asked about, and then a loop of one repeated character. A `q8_0` KV cache instead of `q4_0` did not fix it, so the KV cache is not the cause.
+- The GPU run used a larger tool budget (16,000 characters, against 3,000 here), a longer history limit, and unquantized-KV vLLM serving. Which of these, or the Q4_K_M weights, or the CPU prompt settings, explains the gap has **not** been tested.
+- With 20 questions (2 per type), the figures are rough. The judge is also the model that wrote the answers. The contexts are the text of the cited stories, because the API does not return the tool text, so the context scores are not exactly task 1's.
+
+Treat the CPU chat as **not yet production quality**. The next steps are to ask the same questions with the GPU run's larger tool budget, and to look at why generation does not stop after "I couldn't find that".
 
 ### Retrieval
 

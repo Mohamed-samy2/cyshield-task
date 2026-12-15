@@ -1,6 +1,6 @@
 # Task 3 stack (CPU only). Run from task3_cpu_deploy/:
 #   cp .env.example .env
-#   export/convert_lora.sh                                   # once: adapter -> GGUF
+#   export/download_models.sh                                # once: base model and genre LoRA (GGUF)
 #   docker compose --profile tools run --rm ingest           # once: build the collection
 #   docker compose up -d
 name: story-task3
