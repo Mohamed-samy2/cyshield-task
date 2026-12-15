@@ -16,38 +16,33 @@ Everything runs on CPU, but **it is not fast**: a classification takes about 40 
 |---|---|---|
 | classification time | about 2 s | about 40 s |
 | chat, first token (median) | 1 to 2 s | about 42 s |
-| classification accuracy, 100 test stories | 0.68 (4-bit), 0.64 (vLLM fp16) | CPU_ACCURACY |
+| classification accuracy, 100 test stories | 0.68 (4-bit), 0.64 (vLLM fp16) | **0.70** (Q4_K_M) |
 | retrieval, top story correct, 194 questions | 0.928 (bge-large) | 0.938 (bge-small) |
 
-The retrieval rows use different chunking, so they show that the smaller embedder lost nothing overall, not that it is better. Chat answer quality on CPU has **not** been measured.
+The retrieval rows use different chunking, so they show that the smaller embedder lost nothing overall, not that it is better. Chat answers on CPU are **much worse than on GPU** on a 20-question check (see [Chat answers](#chat-answers-ragas-20-questions)). A comparison with Qwen2.5-3B (faster, 6 points less accurate on CPU) is [below](#comparison-with-qwen25-3b).
 
 
 
 ## Run
 
-Needs Docker with Compose, and `data/raw/1k_stories_100_genre.csv` is only needed for the benchmarks.
+Needs Docker with Compose and about 8 GB of free RAM. Nothing else: **one command downloads the models, builds the collection and starts everything.**
 
 ```bash
 cd task3_cpu_deploy
-cp .env.example .env
-
-# 1. base model (2.5 GB)
-mkdir -p ../models/gguf ../models/hf
-curl -L -o ../models/gguf/qwen3-4b-instruct-2507-q4_k_m.gguf \
-  https://huggingface.co/yuko29hu/Qwen3-4B-Instruct-2507-Q4_K_M-GGUF/resolve/ec3821c4a649ff0e21ea755fa0e78ec9d93e7f0a/qwen3-4b-instruct-2507-q4_k_m.gguf
-echo "01217501dd8c6741c544c32eb0d18b08e27b95475e1270e955da707fa2821e2c  ../models/gguf/qwen3-4b-instruct-2507-q4_k_m.gguf" | sha256sum -c
-
-# 2. genre LoRA -> GGUF
-export/convert_lora.sh
-
-# 3. build the collection (the embedding and reranking models download on first start)
-docker compose --profile tools build ingest
-docker compose --profile tools run --rm ingest
-
-# 4. serve
 docker compose up -d --build --wait     # UI at http://localhost:8000, docs at /docs
 curl http://localhost:8000/api/health
 ```
+
+The first start takes a while (about 3 GB of downloads, then the embedding of the 1,000 stories on CPU); later starts take under a minute. It runs these steps in order:
+
+| Step | Service | What it does |
+|---|---|---|
+| 1 | `models` | downloads the Qwen3-4B base model (2.4 GB) and, from [mohamedsamyy/qwen3-genre-adapter](https://huggingface.co/mohamedsamyy/qwen3-genre-adapter), the genre LoRA as a GGUF (66 MB) and `classifier_config.json` into `../models`, each checked against a SHA-256; files already there are skipped |
+| 2 | `embed`, `rerank`, `qdrant` | the embedding and reranking models download on first start into the `llama-cache` volume |
+| 3 | `ingest` | downloads the dataset, cleans and chunks it, embeds it and fills Qdrant. It does nothing if the collection already holds all 1,000 stories. Rebuild with `FORCE_REINGEST=1 docker compose run --rm ingest` |
+| 4 | `llama`, `api` | the LLM server with the LoRA, then the API |
+
+Settings are optional: every one has a default in the compose file or in `src/story_api/config.py`. To change any, `cp .env.example .env` and edit it (`.env.example` lists them, including `HF_ADAPTER_REPO`, the repository of the adapter). To use your own trained adapter, run `export/convert_lora.sh` and put the result in `../models/gguf`. To fetch the models without Docker: `python3 export/download_models.py`.
 
 Ports are bound to localhost only: API 8000, Qdrant 6335 (6333 is left to task 1). The collection lives in the `story-task3_qdrant-data` volume. If your user id is not 1000, set `APP_UID` and `APP_GID`.
 
@@ -61,19 +56,19 @@ Local dev: `uv sync && uv run pytest`.
 | `POST /api/classify` `{story}` | `{genre, confidence}` (LoRA on, output restricted to the 99 genres) |
 | `GET /api/health` | 200 if llama.cpp and the collection answer, else 503 |
 
-The chat is stateless. The history a client sends back holds only each question and its final answer: no tool calls, no tool results, and no text written before a tool call (a client drops the tokens it has when a `tool` event arrives). Within one turn the tool messages stay, so the model sees the results.
+The chat is stateless. The history a client sends back holds only each question and its final answer: no tool calls, no tool results, and no text written before a tool call (a client drops the tokens it has when a `tool` event arrives). Within one turn the tool messages stay, so the model sees the results. The web page sends only the last 2 questions with their answers.
 
 ## How it works
 
 | Step | Choice |
 |---|---|
 | LLM | Qwen3-4B-Instruct-2507, Q4_K_M, the base model of the adapter |
-| Adapter | `models/adapter/genre-lora`, converted to an f16 GGUF (64 MB). Chosen per request by scale: chat 0 (base model), classify 1 |
+| Adapter | from the Hugging Face repository above as an f16 GGUF (66 MB; converted from `genre-lora` with `export/convert_lora.sh`). Chosen per request by scale: chat 0 (base model), classify 1 |
 | Classify prompt | System prompt, user template, label list and the 4096-token truncation are read from the adapter's `classifier_config.json`; a GBNF grammar restricts the output to the labels |
 | Retrieval | Task 1's decisions: repeated paragraphs removed, `section` chunks with chapter headings, 15 dense + 15 BM25 candidates fused with RRF, the best 8 reranked, 5 kept, the top one with its neighbours |
 | Embedder | `ChristianAzinn/bge-small-en-v1.5-gguf` (Q4_K_M measured; `.env.example` has Q8_0), query prefix, llama.cpp `--embeddings` |
 | Reranker | `Pauliehedron/granite-embedding-reranker-english-r2-GGUF` (Q4_K_M measured; `.env.example` has F16), llama.cpp `--reranking` |
-| First question | A tool call is required (`tool_choice=required`), so it is never answered from memory |
+| Tool use | `tool_choice=auto`. The prompt tells the model to look every story question up first. If, on a first question, it makes no tool call anyway, the service runs `search_stories` with the question itself |
 
 `best_adapter/genre` and `genre-lora/genre` are byte-identical (same MD5 for weights and config). The notebook saves the best validation epoch to `best_adapter`, reloads it, and exports it as `genre-lora` with the tokenizer and `classifier_config.json`; `genre-lora` is used.
 
@@ -113,7 +108,14 @@ A small sample: two stories of median length and four questions.
 | chat, full answer | 57.2, 44.8, 70.6, 30.3 | 51 |
 | search alone (embed, hybrid search, rerank; 194 queries) | p95 1.08 | 0.91 |
 
-CPU_LATENCY
+Over all 100 test stories (lengths vary):
+
+| classification | median | p95 |
+|---|---|---|
+| all 100 stories | 45 s | 73 s |
+| the 80 stories timed with nothing else running | 42 s | 73 s |
+
+An adapter conversion used the CPU while stories 40 to 59 ran, which slowed them (median 51 s).
 
 ### Where the time goes
 
@@ -150,7 +152,15 @@ One instance serves one user at a time. More users only lengthen the wait.
 
 ### Classification
 
-CPU_CLASSIFY
+The 100 held-out test stories of task 2, through the API:
+
+| predictions | correct |
+|---|---|
+| **CPU, Q4_K_M** | **70** |
+| GPU training run, 4-bit bitsandbytes | 68 |
+| GPU serving, vLLM fp16 | 64 |
+
+**No accuracy was lost on CPU.** The two runs gave the same genre for 76 stories. The CPU run was right where the GPU run was wrong on 9 stories, and the reverse on 7, so the 2-point difference is within chance and not an improvement.
 
 The same adapter was trained on a 4-bit (bitsandbytes) base and runs here on a Q4_K_M base. These are different quantizations, so predictions can differ for some stories.
 
@@ -163,6 +173,31 @@ Cutting long stories is faster but less accurate. On 22 test stories longer than
 
 That test ran with the earlier settings. The limit stays at 4,096; 22 stories are too few to size the loss precisely.
 
+### Chat answers (RAGAS, 20 questions)
+
+Task 1's four RAGAS metrics, on 20 of its 188 answerable questions (2 of each of the 10 question types, fixed seed), answered by the CPU deployment and judged by the same Qwen3-4B on CPU ([bench/ragas_cpu.py](bench/ragas_cpu.py), results in `bench/results/ragas_cpu_*.csv`). The full set would have taken about 20 hours.
+
+| metric | GPU, 188 questions | CPU, 20 questions |
+|---|---|---|
+| Faithfulness | 0.81 | 0.69 (16 scored) |
+| Context precision | 0.90 | 0.54 |
+| Context recall | 0.89 | 0.53 |
+| Factual correctness (F1) | 0.17 | 0.29 (18 scored) |
+| Answer names an expected story | 87% | 55% (11 of 20) |
+
+**These are worse, and the cause is not found.** 7 of the 20 answers were "I couldn't find that in the stories." On 4 of those the model did not stop: it wrote an invented follow-up question after the answer (`...stories.user Which stories feature...`) and ran to the 1,024-token limit, taking over 130 s. Across the 13 answers that did give a story, faithfulness is 0.84, context precision 0.75 and recall 0.81.
+
+What is known:
+- The same question went wrong in different ways on different runs: a tool call for a story nobody asked about, and then a loop of one repeated character. A `q8_0` KV cache instead of `q4_0` did not fix it, so the KV cache is not the cause.
+- The GPU run used a larger tool budget (16,000 characters, against 3,000 here), a longer history limit, and unquantized-KV vLLM serving. Which of these, or the Q4_K_M weights, or the CPU prompt settings, explains the gap has **not** been tested.
+- With 20 questions (2 per type), the figures are rough. The judge is also the model that wrote the answers. The contexts are the text of the cited stories, because the API does not return the tool text, so the context scores are not exactly task 1's.
+
+**A change made after this run, spot-checked but not re-scored.** The scores above come from the first version, which forced a tool call (`tool_choice=required`) on a first question. The model then sometimes called a tool for a story nobody asked about. The current version leaves the choice to the model and, if it makes no call on a first question, searches with the question. The system prompt is shorter and friendlier. On the 7 questions above that were answered "not found", 4 now get an answer from the right story (for example, "How old is the MI6 agent Alexander Black?" now answers "late forties", as the reference does) and 3 do not. The runaway answers did not recur in these 8 requests. A full re-score would take about 2 hours, so it has not been done.
+
+A greeting or thanks on its own (for example "Hi there!") is answered without a search. The system prompt no longer lists the genres. Known problem: for "Summarize story 380456" the model made the right `get_story` call and still answered "not found"; the cause is not found.
+
+Treat the CPU chat as **not yet production quality**.
+
 ### Retrieval
 
 194 questions from the Task 1 test set:
@@ -174,6 +209,36 @@ That test ran with the earlier settings. The limit stays at 4,096; 22 stories ar
 | without the reranker (measured before tuning) | 0.809 | 0.954 | 0.895 | 28 ms |
 
 The reranker stays. It costs under 1 s of a 40 s answer and puts the right story first far more often. The collection was not rebuilt for the current measurement. Expanding only the top hit gives the model less surrounding text; its effect on answers is not measured.
+
+## Comparison with Qwen2.5-3B
+
+Qwen2.5-3B-Instruct (Q4_K_M, with its own genre adapter from task 2) was served and measured the same way. **Qwen3-4B stays the deployed model:** Qwen2.5 is faster but less accurate on CPU. The code that serves Qwen2.5 is on branch `002-task3-qwen25`; the raw results are in `bench/results/compare/` and `bench/results/qwen2.5/`.
+
+| CPU only | Qwen3-4B (deployed) | Qwen2.5-3B |
+|---|---|---|
+| classification accuracy, 100 test stories | **0.70** | 0.64 |
+| the same adapter on GPU (task 2 training run) | 0.68 | 0.73 |
+| classification time, median | 43 s | **27 s** |
+| chat, first token, median, 1 user | 24 s | **18 s** |
+| chat, full answer, median, 1 user | 129 s | **23 s** |
+| chat, first token, 2 users | 77 s | **44 s** |
+| chat, first token, 4 users | 257 s | **78 s** |
+| read, tokens/s (median) | 25 | **43** |
+| write, tokens/s (median) | 8 | **12** |
+| llama container memory after the test | 1.5 GiB | **0.9 GiB** |
+| model file | 2.4 GB | **2.1 GB** |
+
+No request failed with either model.
+
+**Accuracy.** Qwen2.5 was the better model on GPU but loses 9 points on CPU, while Qwen3 loses none. Against its GPU run, Qwen2.5 is right on 3 stories where the GPU run was wrong, and wrong on 12 where it was right. The cause has not been investigated. One possibility is a mismatch between the 4-bit (bitsandbytes) training base and the Q4_K_M base; a higher-precision GGUF on the same 100 stories would test it.
+
+**Speed.** Qwen2.5 is a smaller model, so it reads 1.7 times and writes 1.5 times faster. It also **writes much shorter answers**: 4,460 tokens against 13,253 for the same requests, which explains most of the gap in full-answer time. Whether its shorter answers are as good has not been measured.
+
+**Caveats.**
+- The comparison ran both models with a q8_0 KV cache, 12 requests with one user and 8 with two or four, so the times are approximate.
+- Qwen2.5 **cannot use a q4_0 KV cache**: confidences fell to near zero, chat answers were garbled and tool calls broke. Qwen3 works with q4_0, the setting used for its accuracy figure above.
+- Qwen2.5's CPU accuracy was measured with q8_0. Qwen3's 0.70 was measured with q4_0.
+- Retrieval does not depend on the LLM, so it was not repeated.
 
 ## Resources
 
@@ -206,7 +271,7 @@ The reranker stays. It costs under 1 s of a 40 s answer and puts the right story
 
 Time is roughly `tokens read / read speed + tokens written / write speed`, so there are several levers. None of these has been measured.
 
-1. **Read less.** A smaller tool budget, fewer search results, and dropping the forced tool call when the answer is already in the history.
+1. **Read less.** A smaller tool budget, fewer search results, and skipping the lookup when the answer is already in the history.
 2. **Use a smaller model.** A 1 to 2 billion parameter model should be a few times faster. It needs a new adapter, and both tasks must be re-tested.
 3. **Classify without an LLM.** A classifier on the embeddings would answer in under a second. Its accuracy is unknown.
 4. **Use better hardware.** A server CPU with more memory channels and AVX-512 or AMX would read and write faster.

@@ -2,7 +2,7 @@
 
 Ingestion and LLM inference run as Kaggle notebooks. This folder also holds the retrieval evaluation and the documents.
 
-**Status:** the chat has been run on Kaggle (T4 x2). Answer quality has not been scored yet.
+**Status:** the chat has been run on Kaggle (T4 x2). Answer quality is scored with RAGAS in [docs/chatbot.md](docs/chatbot.md), section 7.
 
 ## Results
 

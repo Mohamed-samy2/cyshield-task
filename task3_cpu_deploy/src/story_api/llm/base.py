@@ -41,7 +41,6 @@ class LLMClient(Protocol):
         messages: list[Message],
         *,
         tools: list[dict[str, Any]] | None = None,
-        require_tool: bool = False,
         adapter: Adapter = "base",
     ) -> AsyncIterator[StreamEvent]: ...
 

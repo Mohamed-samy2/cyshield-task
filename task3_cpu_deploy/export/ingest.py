@@ -1,7 +1,8 @@
 """Builds the collection with task 1's cleaning, chunking and store, embedding with the same
 GGUF server the API queries. **Deletes and rebuilds the collection.**
 
-Runs in the ingest container: docker compose --profile tools run --rm ingest
+Runs in the ingest container. `docker compose up` runs it first and it does nothing when the
+collection already holds every story. To rebuild: FORCE_REINGEST=1 docker compose run --rm ingest
 """
 
 import os
@@ -42,6 +43,14 @@ class GgufEmbedder:
 def main() -> None:
     df = load_dataset()
     embedder = GgufEmbedder(os.environ["EMBEDDER_URL"])
+    if os.getenv("FORCE_REINGEST") != "1":
+        try:
+            chunks, stories = Store(embedder).count()
+        except Exception:  # no collection yet
+            chunks = stories = 0
+        if chunks and stories == len(df):
+            print(f"collection already holds {stories} stories in {chunks} chunks; nothing to do")
+            return
     rows = build_chunks(df, embedder.count_tokens)
     longest = max(embedder.count_tokens(embedding_text(r)) for r in rows)
     assert longest + 2 <= MAX_TOKENS, f"a chunk is too long ({longest} tokens)"

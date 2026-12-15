@@ -5,15 +5,28 @@ streamed as they are produced (the text a model emits before a tool call is stre
 """
 
 import json
+import re
 from collections.abc import AsyncIterator
 
 from ..config import Settings
-from ..llm import Completed, LLMClient, Message, TextDelta
+from ..llm import Completed, LLMClient, Message, TextDelta, ToolCall
 from ..prompts import render
 from ..tools import ToolRegistry
 from .events import ChatEvent, Done, Source, Token, ToolStarted
 
 NOT_FOUND = "I couldn't find that in the stories."
+
+# A greeting, thanks or goodbye on its own: answered without a search.
+_SMALL_TALK = re.compile(
+    r"(hi|hello|hey|hiya|howdy|good (morning|afternoon|evening)|thanks|thank you|thx|cheers|"
+    r"bye|goodbye|see you|ok|okay|great|cool|who are you|what can you do|help)"
+    r"( (there|ben|again|so much|a lot|very much|you))*",
+    re.IGNORECASE,
+)
+
+
+def _is_small_talk(text: str) -> bool:
+    return _SMALL_TALK.fullmatch(re.sub(r"[^\w ]+", "", text).strip()) is not None
 
 
 class ChatService:
@@ -23,7 +36,7 @@ class ChatService:
         self._llm, self._tools, self._genres, self._s = llm, tools, genres, settings
 
     def _system(self) -> Message:
-        content = render("chat_system", not_found=NOT_FOUND, genres="; ".join(self._genres))
+        content = render("chat_system", not_found=NOT_FOUND)
         return {"role": "system", "content": content}
 
     def _trim(self, history: list[Message]) -> list[Message]:
@@ -37,7 +50,6 @@ class ChatService:
         return kept
 
     async def ask(self, question: str, history: list[Message]) -> AsyncIterator[ChatEvent]:
-        # A first question is always looked up, so it is never answered from memory.
         messages = [self._system(), *self._trim(history), {"role": "user", "content": question}]
         sources: dict[int, str] = {}
         budget = self._s.tool_budget_chars
@@ -49,13 +61,24 @@ class ChatService:
             async for event in self._llm.stream(
                 messages,
                 tools=self._tools.specs() if allow_tools else None,
-                require_tool=allow_tools and round_no == 0 and not history,
             ):
                 if isinstance(event, TextDelta):
                     yield Token(event.text)
                 else:
                     done = event
             assert done is not None
+            if (
+                allow_tools
+                and round_no == 0
+                and not history
+                and not done.tool_calls
+                and not _is_small_talk(question)
+            ):
+                # The model skipped the lookup on a first question that is not small talk.
+                # Search with the question ourselves, so it is not answered from memory.
+                # A client drops the text it has when the `tool` event arrives.
+                query = json.dumps({"query": question})
+                done = Completed("", (ToolCall("lookup", "search_stories", query),))
             answer = done.text
             if not (allow_tools and done.tool_calls):
                 break

@@ -1,8 +1,8 @@
 # Task 3 stack (CPU only). Run from task3_cpu_deploy/:
-#   cp .env.example .env
-#   export/convert_lora.sh                                   # once: adapter -> GGUF
-#   docker compose --profile tools run --rm ingest           # once: build the collection
-#   docker compose up -d
+#   docker compose up -d --build --wait
+# The first start downloads the models (models), builds the collection (ingest) and then starts
+# the services; later starts skip both. A .env file is optional: every setting has a default here
+# or in story_api/config.py, and .env.example lists them.
 name: story-task3
 
 # oom_score_adj: if the host runs out of memory these containers are killed first.
@@ -11,7 +11,7 @@ x-limits: &limits
   oom_score_adj: 500
 
 x-small-model: &small-model
-  image: ghcr.io/ggml-org/llama.cpp:server@sha256:${LLAMA_IMAGE_DIGEST}
+  image: ghcr.io/ggml-org/llama.cpp:server@sha256:${LLAMA_IMAGE_DIGEST:-7749304db2a3d77d469eaebd7c7d094a54e132ad3e060955531bca4cdcba0373}
   environment:
     LLAMA_CACHE: /cache
   volumes:
@@ -26,10 +26,40 @@ x-small-model: &small-model
 x-api: &api
   user: "${APP_UID:-1000}:${APP_GID:-1000}" # owner of models/hf
 
+x-env-file: &env-file
+  - path: .env
+    required: false
+
+x-urls: &urls
+  LLM_BASE_URL: ${LLM_BASE_URL:-http://llama:8080/v1}
+  QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+  EMBEDDER_URL: ${EMBEDDER_URL:-http://embed:8080}
+  RERANKER_URL: ${RERANKER_URL:-http://rerank:8080}
+
 services:
+  # Downloads the base model, the genre LoRA and its config into ../models (checked by SHA-256),
+  # then exits. Runs as root to create the folders, and hands the files to APP_UID.
+  models:
+    build: .
+    image: story-task3-api
+    restart: "no"
+    user: "0:0"
+    healthcheck: {disable: true}
+    environment:
+      MODELS_DIR: /models
+      OWNER: "${APP_UID:-1000}:${APP_GID:-1000}"
+      HF_ADAPTER_REPO: ${HF_ADAPTER_REPO:-mohamedsamyy/qwen3-genre-adapter}
+    volumes:
+      - ../models:/models
+      - ./export:/export:ro
+    command: python /export/download_models.py
+
   llama:
     <<: *limits
-    image: ghcr.io/ggml-org/llama.cpp:server@sha256:${LLAMA_IMAGE_DIGEST}
+    depends_on:
+      models:
+        condition: service_completed_successfully
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:${LLAMA_IMAGE_DIGEST:-7749304db2a3d77d469eaebd7c7d094a54e132ad3e060955531bca4cdcba0373}
     volumes:
       - ../models/gguf:/models:ro
     # Only needed for LLAMA_LOAD_MODE=mmap+mlock (pins the model in RAM).
@@ -40,14 +70,14 @@ services:
     memswap_limit: ${LLAMA_MEM_LIMIT:-4g}
     # -c is one KV cache shared by the --parallel slots (--kv-unified).
     command: >
-      -m /models/${LLAMA_MODEL_FILE}
-      --lora /models/${LLAMA_LORA_FILE} --lora-init-without-apply
-      --alias ${LLM_MODEL}
-      -c ${LLAMA_CTX} --parallel ${LLAMA_PARALLEL} --kv-unified -t ${LLAMA_THREADS}
+      -m /models/${LLAMA_MODEL_FILE:-qwen3-4b-instruct-2507-q4_k_m.gguf}
+      --lora /models/${LLAMA_LORA_FILE:-genre-lora-f16.gguf} --lora-init-without-apply
+      --alias ${LLM_MODEL:-story-llm}
+      -c ${LLAMA_CTX:-6144} --parallel ${LLAMA_PARALLEL:-2} --kv-unified -t ${LLAMA_THREADS:-6}
       --jinja --flash-attn on
-      --cache-type-k ${LLAMA_KV_TYPE_K} --cache-type-v ${LLAMA_KV_TYPE_V}
-      --load-mode ${LLAMA_LOAD_MODE} --no-repack
-      --cache-ram ${LLAMA_CACHE_RAM_MB} --ctx-checkpoints 2
+      --cache-type-k ${LLAMA_KV_TYPE_K:-q8_0} --cache-type-v ${LLAMA_KV_TYPE_V:-q8_0}
+      --load-mode ${LLAMA_LOAD_MODE:-mmap} --no-repack
+      --cache-ram ${LLAMA_CACHE_RAM_MB:-256} --ctx-checkpoints 2
       --host 0.0.0.0 --port 8080
     healthcheck:
       test: ["CMD", "curl", "-f", "http://127.0.0.1:8080/health"]
@@ -60,14 +90,14 @@ services:
   embed:
     <<: [*limits, *small-model]
     command: >
-      -hf ${EMBED_GGUF} --embeddings --pooling cls -c 512 -b 512 -ub 512 -t ${CPU_THREADS}
+      -hf ${EMBED_GGUF:-ChristianAzinn/bge-small-en-v1.5-gguf:Q8_0} --embeddings --pooling cls -c 512 -b 512 -ub 512 -t ${CPU_THREADS:-6}
       --host 0.0.0.0 --port 8080
     mem_limit: 512m
 
   rerank:
     <<: [*limits, *small-model]
     command: >
-      -hf ${RERANK_GGUF} --reranking -c 1024 -b 1024 -ub 1024 -t ${CPU_THREADS}
+      -hf ${RERANK_GGUF:-Pauliehedron/granite-embedding-reranker-english-r2-GGUF:F16} --reranking -c 1024 -b 1024 -ub 1024 -t ${CPU_THREADS:-6}
       --host 0.0.0.0 --port 8080
     mem_limit: 1g
 
@@ -94,8 +124,9 @@ services:
     <<: [*limits, *api]
     build: .
     image: story-task3-api
-    env_file: .env
+    env_file: *env-file
     environment:
+      <<: *urls
       CLASSIFIER_CONFIG: /app/classifier_config.json
     ports:
       - "127.0.0.1:${API_HOST_PORT:-8000}:8000" # no authentication: localhost only
@@ -112,8 +143,11 @@ services:
         condition: service_healthy
       qdrant:
         condition: service_healthy
+      ingest:
+        condition: service_completed_successfully
 
-  # One-off jobs: ingestion (task1's chunking and store) and retrieval metrics.
+  # Builds the collection with task 1's chunking and store, unless it is complete (see ingest.py).
+  # Also runs the retrieval metrics: docker compose run --rm ingest python /bench/retrieval.py
   ingest:
     <<: *api
     build:
@@ -121,10 +155,13 @@ services:
       args:
         GROUPS: --group ingest
     image: story-task3-ingest
-    profiles: [tools]
-    env_file: .env
+    restart: "no"
+    healthcheck: {disable: true} # a one-off job, not the API the image checks
+    env_file: *env-file
     environment:
-      COLLECTION: ${QDRANT_COLLECTION}
+      <<: *urls
+      COLLECTION: ${QDRANT_COLLECTION:-stories}
+      FORCE_REINGEST: ${FORCE_REINGEST:-0}
       CHUNK_STRATEGY: section
       CLASSIFIER_CONFIG: /dev/null
     volumes:
@@ -135,6 +172,8 @@ services:
     command: python /export/ingest.py
     oom_score_adj: 500
     depends_on:
+      models:
+        condition: service_completed_successfully
       qdrant:
         condition: service_healthy
       embed:
