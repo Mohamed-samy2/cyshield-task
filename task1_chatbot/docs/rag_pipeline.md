@@ -215,7 +215,7 @@ flowchart LR
 | mean and p95 latency | per query: embedding, search and reranking; one warm-up query is not counted |
 
 
-**Answer quality.** Section 9 of [llm_inference.ipynb](../notebooks/llm_inference.ipynb) runs the test questions through the chat and scores the answers with RAGAS (faithfulness, context precision, context recall, factual correctness). It has not been run yet.
+**Answer quality.** Section 9 of [llm-inference.ipynb](../notebooks/llm-inference.ipynb) runs the test questions through the chat and scores the answers with RAGAS (faithfulness, context precision, context recall, factual correctness). It has not been run yet.
 
 To run the evaluation yourself, see [How to run](../README.md#how-to-run).
 

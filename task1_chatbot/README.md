@@ -21,7 +21,7 @@ Details: [RAG pipeline](docs/rag_pipeline.md) and [chatbot](docs/chatbot.md).
 task1_chatbot/
 ├── notebooks/                    # run on Kaggle; self-contained
 │   ├── ingestion_pipeline.ipynb  # stories -> chunks -> Qdrant snapshot, retrieval scores
-│   ├── llm_inference.ipynb       # vLLM, streaming chat with tools, latency and load test, RAGAS
+│   ├── llm-inference.ipynb       # vLLM, streaming chat with tools, latency and load test, RAGAS
 │   └── data_exploration.ipynb    # dataset analysis (runs locally)
 ├── eval/                         # local retrieval evaluation
 │   ├── config.py                 # settings: model, Qdrant, chunking, reranker, dataset
@@ -78,7 +78,7 @@ The notebooks do not import these files; they carry their own copy of the code. 
 Each notebook is self-contained and needs no Python file from this repository. Turn **Internet** on, and choose a **GPU T4** accelerator for ingestion and **GPU T4 x2** for inference.
 
 1. Import [ingestion_pipeline.ipynb](notebooks/ingestion_pipeline.ipynb). To score the test set, upload `eval/test_set.json` as a Kaggle dataset and attach it. Use **Save Version → Save & Run All**. The output holds `snapshots/` and `<model name>.csv`.
-2. Import [llm_inference.ipynb](notebooks/llm_inference.ipynb), attach the first notebook's output and the `test_set.json` dataset with **Add Input**, and run all cells. It starts vLLM, restores the snapshot, streams chat answers, then runs the latency test (`latency.csv`), the Locust load test (`load_test.csv`) and the RAGAS evaluation.
+2. Import [llm-inference.ipynb](notebooks/llm-inference.ipynb), attach the first notebook's output and the `test_set.json` dataset with **Add Input**, and run all cells. It starts vLLM, restores the snapshot, streams chat answers, then runs the latency test (`latency.csv`), the Locust load test (`load_test.csv`) and the RAGAS evaluation.
 
 To change the embedding model, set `EMBEDDER_REPO` in both notebooks and run ingestion again.
 

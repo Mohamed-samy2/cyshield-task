@@ -1,6 +1,6 @@
 # Task 1: Chatbot
 
-An agent that answers questions about the 1,000 stories. It chooses a tool, reads what the tool returns and answers from that text. It runs in [llm_inference.ipynb](../notebooks/llm_inference.ipynb) on Kaggle. Finding the stories is described in [RAG pipeline](rag_pipeline.md).
+An agent that answers questions about the 1,000 stories. It chooses a tool, reads what the tool returns and answers from that text. It runs in [llm-inference.ipynb](../notebooks/llm-inference.ipynb) on Kaggle. Finding the stories is described in [RAG pipeline](rag_pipeline.md).
 
 ## 1. Model and serving
 
